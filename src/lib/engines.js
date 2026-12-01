@@ -44,8 +44,27 @@ const xor = {
   },
 };
 
+// A relay address the user typed, cleaned up: ws(s) only, always ending in a slash. Anything else is ignored.
+export function cleanRelay(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(t) ? t : 'wss://' + t);
+    if (u.protocol === 'https:') u.protocol = 'wss:';
+    if (u.protocol === 'http:') u.protocol = 'ws:';
+    if (u.protocol !== 'wss:' && u.protocol !== 'ws:') return '';
+    if (!/\.[a-z]{2,}$|^localhost$|^[\d.]+$/i.test(u.hostname)) return '';
+    u.search = '';
+    u.hash = '';
+    if (!u.pathname.endsWith('/')) u.pathname += '/';
+    return u.href;
+  } catch {
+    return '';
+  }
+}
+
 export function wispUrl() {
-  const url = settings.wisp || DEFAULT_WISP || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/wisp/`;
+  const url = cleanRelay(settings.wisp) || DEFAULT_WISP || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/wisp/`;
   if (!settings.wispKey) return url;
   // The key goes in the path: transports insist the relay URL ends with a slash, so no query string.
   const u = new URL(url);

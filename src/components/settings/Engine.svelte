@@ -1,12 +1,13 @@
 <script>
   import { settings, ui, toast } from '../../lib/state.svelte.js';
-  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData } from '../../lib/engines.js';
+  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData, cleanRelay } from '../../lib/engines.js';
   import Group from '../ui/Group.svelte';
   import Row from '../ui/Row.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import { Activity, Eraser, Check } from '@lucide/svelte';
 
   let ping = $state(null);
+  let relayError = $state('');
   let testing = $state(false);
 
   async function test() {
@@ -68,7 +69,22 @@
     <Segmented value={settings.transport} options={Object.entries(TRANSPORTS).map(([value, t]) => ({ value, label: t.name }))} onchange={changeTransport} />
   </Row>
   <Row label="Relay" desc="The Wisp server traffic goes through. Empty uses the built-in one." stack>
-    <input class="field mono" placeholder={settings.wisp || 'Built-in relay'} bind:value={settings.wisp} onchange={() => setTransport()} spellcheck="false" />
+    <input
+      class="field mono"
+      value={settings.wisp}
+      placeholder="Built-in relay"
+      onchange={(e) => {
+        const raw = e.currentTarget.value.trim();
+        const clean = cleanRelay(raw);
+        relayError = raw && !clean ? 'Not a relay address, so the built-in relay is used.' : '';
+        settings.wisp = clean;
+        e.currentTarget.value = clean;
+        setTransport();
+      }}
+      spellcheck="false"
+      autocomplete="off"
+    />
+    {#if relayError}<p class="err">{relayError}</p>{/if}
   </Row>
   <Row label="Relay key" desc="Only if the relay asks for one." stack>
     <input

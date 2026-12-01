@@ -75,6 +75,8 @@ function persist(name, value, delay = 250) {
 
 export const settings = $state(load('settings', DEFAULT_SETTINGS));
 if (!['scramjet', 'uv'].includes(settings.engine)) settings.engine = 'scramjet';
+// A relay address that is not a ws(s) URL (a stray paste) falls back to the built-in relay.
+if (settings.wisp && !/^wss?:\/\/[^\s]+\/$/.test(settings.wisp)) settings.wisp = '';
 // A relay key saved from a bad paste (a whole message) is cut back to its first word.
 if (typeof settings.wispKey !== 'string' || settings.wispKey.length > 128 || /\s/.test(settings.wispKey)) {
   settings.wispKey = String(settings.wispKey || '').trim().split(/\s+/)[0]?.slice(0, 128) ?? '';
