@@ -3,6 +3,7 @@
 import { settings } from './state.svelte.js';
 import { aiStream } from './engines.js';
 import { TOOLS, runTool, describe, context } from './browse.js';
+import { EVERYDAY, isEveryday, runEveryday, describeEveryday } from './aitools.js';
 
 export const chat = $state({ items: [], busy: false });
 let api = [];
@@ -15,9 +16,10 @@ function system() {
     "You are the assistant built into Shroud, a private web browser that runs inside a browser tab.",
     `Today is ${now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}, ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
     context(),
+    'Use your tools rather than guessing: calculate for any arithmetic, get_time for the time or date anywhere, convert_units, dates, random, timer, weather, currency, define, and read_url to fetch a page or API without touching the user’s tabs (for quick lookups or a search results page like https://html.duckduckgo.com/html/?q=...).',
     settings.ai.browse
-      ? 'You can use the browser with your tools: open pages, search, read the current page, click, type, scroll, go back and switch tabs. Call read_page before clicking or typing, to get element numbers. When the user asks about "this page", read it first. Work step by step and stop once you have what you need.'
-      : 'You cannot control the browser in this conversation.',
+      ? 'You can also use the browser with your tools: open pages, search, read the current page, click, type, scroll, go back and switch tabs. Call read_page before clicking or typing, to get element numbers. When the user asks about "this page", read it first. Work step by step and stop once you have what you need.'
+      : 'You cannot control the user’s tabs in this conversation, but read_url still works.',
     'Answer concisely in Markdown. When you used web pages, name them with links.',
   ].join(' ');
 }
@@ -62,7 +64,7 @@ export async function send(text) {
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const stream = await aiStream(
-        { model: settings.ai.model, effort: settings.ai.effort, messages: [{ role: 'system', content: system() }, ...api], tools: settings.ai.browse ? TOOLS : undefined },
+        { effort: settings.ai.effort, messages: [{ role: 'system', content: system() }, ...api], tools: settings.ai.browse ? [...EVERYDAY, ...TOOLS] : EVERYDAY },
         signal,
       );
       let reasoning = '';
@@ -120,9 +122,10 @@ export async function send(text) {
         try {
           args = JSON.parse(c.args || '{}');
         } catch {}
-        item.parts.push({ kind: 'step', name: c.name, label: describe(c.name, args), status: 'run' });
+        const everyday = isEveryday(c.name);
+        item.parts.push({ kind: 'step', name: c.name, label: everyday ? describeEveryday(c.name, args) : describe(c.name, args), status: 'run' });
         const step = item.parts[item.parts.length - 1];
-        const result = signal.aborted ? 'Stopped by the user.' : await runTool(c.name, args);
+        const result = signal.aborted ? 'Stopped by the user.' : everyday ? await runEveryday(c.name, args, signal) : settings.ai.browse ? await runTool(c.name, args) : 'Browser control is turned off.';
         step.status = result.startsWith('Failed') ? 'err' : 'ok';
         api.push({ role: 'tool', tool_call_id: c.id, content: result.slice(0, 20000) });
       }

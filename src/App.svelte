@@ -1,5 +1,6 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { prepareMorph } from './lib/morph.js';
   import { settings, ui } from './lib/state.svelte.js';
   import { themeById, applyTheme, accentHex, onSystemChange } from './lib/themes.js';
   import { activeTab, restoreSession, sleepIdleTabs, closeMenus } from './lib/tabs.svelte.js';
@@ -42,6 +43,19 @@
   const collapsed = $derived(sidebar && settings.sidebarCollapsed);
   const left = $derived(settings.sidebarSide === 'left');
 
+  // Opening or closing the tab bar: measure both layouts before the switch, then glide each icon across.
+  let fullLayer;
+  let slimLayer;
+  let wasCollapsed = null;
+  $effect.pre(() => {
+    const now = collapsed;
+    if (wasCollapsed !== null && now !== wasCollapsed && fullLayer && slimLayer && settings.motion !== 'none') {
+      const ms = settings.motion === 'reduced' ? 180 : 440;
+      tick().then(now ? prepareMorph(fullLayer, slimLayer, ms) : prepareMorph(slimLayer, fullLayer, ms));
+    }
+    wasCollapsed = now;
+  });
+
   function startResize(e) {
     e.preventDefault();
     const startX = e.clientX;
@@ -80,8 +94,8 @@
     <div class="body" class:right={!left} class:bare={!sidebar}>
       {#if sidebar}
         <div class="side-slot" class:shut={collapsed} style:--w="{settings.sidebarWidth}px">
-          <div class="side-inner full" inert={collapsed}><Sidebar /></div>
-          <div class="side-inner slim" inert={!collapsed}><MiniTabs /></div>
+          <div class="side-inner full" inert={collapsed} bind:this={fullLayer}><Sidebar /></div>
+          <div class="side-inner slim" inert={!collapsed} bind:this={slimLayer}><MiniTabs /></div>
           {#if !collapsed}<div class="resize" onpointerdown={startResize} role="separator" aria-orientation="vertical"></div>{/if}
         </div>
       {/if}
@@ -147,8 +161,9 @@
   .body.right :global(.rail) {
     order: 4;
   }
-  /* Full tab column and the slim icon strip share the slot; its width glides between them while
-     one fades and slides out and the other in. */
+  /* Full tab column and the slim icon strip share the slot. Its width glides between them; the layer
+     being shown appears at once with its icons flying in from the other layer (morph.js), and the layer
+     being hidden fades. */
   .side-slot {
     display: flex;
     flex: none;
@@ -165,9 +180,7 @@
     bottom: 0;
     left: 0;
     display: flex;
-    transition:
-      transform 440ms var(--glide),
-      opacity 260ms var(--ease);
+    transition: opacity 200ms var(--ease);
   }
   .side-inner.full {
     width: var(--w);
@@ -176,21 +189,21 @@
     width: 100%;
   }
   .side-inner.slim {
-    width: 56px;
+    right: 0;
     opacity: 0;
-    transform: translateX(-12px);
     pointer-events: none;
   }
   .side-slot.shut > .full {
     opacity: 0;
-    transform: translateX(-40px);
     pointer-events: none;
   }
   .side-slot.shut > .slim {
     opacity: 1;
-    transform: none;
     pointer-events: auto;
-    transition-delay: 120ms;
+    transition: none;
+  }
+  .side-slot:not(.shut) > .full {
+    transition: none;
   }
   :global(body.resizing) .side-slot {
     transition: none;

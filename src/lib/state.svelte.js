@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS = {
   pageCache: true,
   pageScrollbars: 'hidden',
   fullUrl: false,
-  ai: { model: 'flash', effort: 'low', browse: true, showThinking: true },
+  ai: { effort: 'low', browse: true, showThinking: true },
   search: { engine: 'google', suggestions: true },
   home: { clock: true, seconds: false, h24: false, shortcuts: true, greeting: false },
   tabs: { restore: true, position: 'after', sleepMinutes: 30, closeConfirm: false },
@@ -114,6 +114,9 @@ if (settings.v < 6) {
   if (settings.transport === 'libcurl') settings.transport = 'auto';
   settings.v = 6;
 }
+// The assistant runs on Flash only, with quick or deep thinking.
+delete settings.ai.model;
+if (!['low', 'high'].includes(settings.ai.effort)) settings.ai.effort = settings.ai.effort === 'max' ? 'high' : 'low';
 export const session = $state(load('session', { tabs: [], activeId: null, groups: [] }));
 export const library = $state(load('library', { pins: [], bookmarks: [] }));
 export const history = $state(load('history', { items: [] }));

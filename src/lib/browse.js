@@ -1,7 +1,7 @@
 // The assistant's hands: tools that read and drive the pages in Shroud's tabs. Pages are proxied onto
 // Shroud's own origin, so their documents are reachable directly.
 import { session, settings } from './state.svelte.js';
-import { activeTab, peekLive, navigate, newTab, activate } from './tabs.svelte.js';
+import { activeTab, peekLive, navigate, newTab, activate, closeTab, isBookmarked, toggleBookmark } from './tabs.svelte.js';
 import { frames, frameAction } from './frames.js';
 import { HOME, resolveInput, displayUrl } from './url.js';
 
@@ -50,6 +50,12 @@ export const TOOLS = [
     parameters: { tab: { type: 'integer' } },
     required: ['tab'],
   },
+  {
+    name: 'close_tab',
+    description: 'Close a tab by its number from list_tabs, or the current tab if no number is given.',
+    parameters: { tab: { type: 'integer' } },
+  },
+  { name: 'bookmark_page', description: "Add the current page to the user's bookmarks.", parameters: {} },
 ].map((t) => ({
   type: 'function',
   function: { name: t.name, description: t.description, parameters: { type: 'object', properties: t.parameters, required: t.required ?? [] } },
@@ -76,6 +82,10 @@ export function describe(name, a = {}) {
       return 'Looking at your tabs';
     case 'switch_tab':
       return `Switching to tab ${a.tab}`;
+    case 'close_tab':
+      return a.tab ? `Closing tab ${a.tab}` : 'Closing the tab';
+    case 'bookmark_page':
+      return 'Bookmarking the page';
     default:
       return name;
   }
@@ -299,6 +309,20 @@ export async function runTool(name, a = {}) {
         activate(t.id);
         await sleep(300);
         return where();
+      }
+      case 'close_tab': {
+        const t = a.tab ? session.tabs[Number(a.tab) - 1] : activeTab();
+        if (!t) return 'No tab with that number.';
+        closeTab(t.id);
+        await sleep(200);
+        return `Closed “${t.title || displayUrl(t.url)}”. ${where()}`;
+      }
+      case 'bookmark_page': {
+        const t = activeTab();
+        if (!t || t.url === HOME) return 'The current tab has no page to bookmark.';
+        if (isBookmarked(t.url)) return 'That page is already bookmarked.';
+        toggleBookmark(t);
+        return `Bookmarked “${t.title || displayUrl(t.url)}”.`;
       }
       default:
         return `Unknown tool ${name}.`;

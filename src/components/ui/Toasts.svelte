@@ -2,9 +2,9 @@
   import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { ui, dismissToast } from '../../lib/state.svelte.js';
-  import { Pin, Bookmark, Link, Ghost, Zap, TriangleAlert, Trash2, Check } from '@lucide/svelte';
+  import { Pin, Bookmark, Link, Ghost, Zap, TriangleAlert, Trash2, Check, AlarmClock } from '@lucide/svelte';
 
-  const ICONS = { pin: Pin, bookmark: Bookmark, link: Link, cloak: Ghost, engine: Zap, alert: TriangleAlert, trash: Trash2 };
+  const ICONS = { pin: Pin, bookmark: Bookmark, link: Link, cloak: Ghost, engine: Zap, alert: TriangleAlert, trash: Trash2, timer: AlarmClock };
 </script>
 
 <div class="toasts">

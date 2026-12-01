@@ -9,13 +9,10 @@
 </script>
 
 <Group>
-  <Row label="Model" desc="Flash is quick; Pro is slower and better at harder questions.">
-    <Segmented bind:value={settings.ai.model} options={[{ value: 'flash', label: 'Flash' }, { value: 'pro', label: 'Pro' }]} />
+  <Row label="Thinking" desc="Quick answers fast; Deep reasons longer on harder questions.">
+    <Segmented bind:value={settings.ai.effort} options={[{ value: 'low', label: 'Quick' }, { value: 'high', label: 'Deep' }]} />
   </Row>
-  <Row label="Thinking" desc="How long it reasons before answering.">
-    <Segmented bind:value={settings.ai.effort} options={[{ value: 'low', label: 'Quick' }, { value: 'high', label: 'Deep' }, { value: 'max', label: 'Max' }]} />
-  </Row>
-  <Row label="Browser control" desc="Lets it open pages, read them, click, type and switch tabs.">
+  <Row label="Browser control" desc="Lets it open pages in your tabs, read them, click, type, and switch, close or bookmark tabs.">
     <Switch bind:checked={settings.ai.browse} />
   </Row>
   <Row label="Show thinking" desc="Its reasoning, folded up above each answer.">

@@ -23,8 +23,8 @@
   <Pins />
 
   <div class="scroll" ondragover={overLoose} ondrop={finish} oncontextmenu={(e) => e.target === e.currentTarget && tabsAreaMenu(e)} role="list">
-    <button class="new" onclick={() => newTab()}>
-      <span class="plus"><Plus size={15} strokeWidth={2} /></span>
+    <button class="new" data-morph="new" onclick={() => newTab()}>
+      <span class="plus" data-icon><Plus size={15} strokeWidth={2} /></span>
       <span>New tab</span>
     </button>
 
@@ -42,10 +42,10 @@
           ondragover={(e) => overGroup(e, g.id)}
           ondrop={finish}
         >
-          <span class="chev" class:open={!g.collapsed}><ChevronRight size={13} strokeWidth={2.2} /></span>
-          <span class="gdot"></span>
-          <span class="gname">{g.name}</span>
-          <span class="gcount">{tabs.length}</span>
+          <span class="chev" data-fade class:open={!g.collapsed}><ChevronRight size={13} strokeWidth={2.2} /></span>
+          <span class="gdot" data-morph="group:{g.id}" data-morph-mode="scale"></span>
+          <span class="gname" data-fade>{g.name}</span>
+          <span class="gcount" data-fade>{tabs.length}</span>
           <button class="gadd" use:tip={'New tab in group'} onclick={(e) => { e.stopPropagation(); newTab(undefined, { groupId: g.id }); g.collapsed = false; }}>
             <Plus size={13} strokeWidth={2} />
           </button>
@@ -61,7 +61,7 @@
       </section>
     {/each}
 
-    {#if session.groups.length && loose.length}<div class="divider"></div>{/if}
+    {#if session.groups.length && loose.length}<div class="divider" data-fade></div>{/if}
 
 
     {#each loose as t (t.id)}
@@ -120,7 +120,8 @@
     align-items: center;
     gap: 10px;
     height: 36px;
-    padding: 0 10px;
+    padding: 0 11px;
+    white-space: nowrap;
     border-radius: var(--r-md);
     color: var(--muted);
     flex: none;

@@ -8,10 +8,10 @@
   import { markdown } from '../lib/markdown.js';
   import { newTab } from '../lib/tabs.svelte.js';
   import DrawerHeader from './ui/DrawerHeader.svelte';
-  import { Sparkles, SquarePen, ArrowUp, Square, Globe, Search, FileText, MousePointerClick, Keyboard, ArrowDownUp, ArrowLeft, AppWindow, Check, X, Copy, ChevronRight } from '@lucide/svelte';
+  import { Sparkles, SquarePen, ArrowUp, Square, Globe, Search, FileText, MousePointerClick, Keyboard, ArrowDownUp, ArrowLeft, AppWindow, Check, X, Copy, ChevronRight, Clock, Calculator, Ruler, CalendarDays, Dices, AlarmClock, CloudSun, Coins, BookOpen, BookmarkPlus, SquareX } from '@lucide/svelte';
 
-  const STEP_ICON = { open: Globe, search: Search, read_page: FileText, click: MousePointerClick, type: Keyboard, scroll: ArrowDownUp, back: ArrowLeft, list_tabs: AppWindow, switch_tab: AppWindow };
-  const IDEAS = ['Summarize this page', 'Find the latest news on…', 'Explain this page simply', 'What can you do?'];
+  const STEP_ICON = { open: Globe, search: Search, read_page: FileText, click: MousePointerClick, type: Keyboard, scroll: ArrowDownUp, back: ArrowLeft, list_tabs: AppWindow, switch_tab: AppWindow, close_tab: SquareX, bookmark_page: BookmarkPlus, get_time: Clock, calculate: Calculator, convert_units: Ruler, dates: CalendarDays, random: Dices, timer: AlarmClock, weather: CloudSun, currency: Coins, define: BookOpen, read_url: FileText };
+  const IDEAS = ['Summarize this page', 'What’s the weather this week?', 'Find the latest news on…', 'What can you do?'];
 
   let text = $state('');
   let input = $state();
@@ -469,6 +469,33 @@
     padding-left: 10px;
     border-left: 2px solid var(--line);
     color: var(--muted);
+  }
+  .md :global(.tbl) {
+    margin: 0 0 8px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .md :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .md :global(th),
+  .md :global(td) {
+    padding: 6px 10px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .md :global(th) {
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--hover);
+  }
+  .md :global(tr + tr td),
+  .md :global(tbody tr:first-child td) {
+    border-top: 1px solid var(--line);
   }
   .md :global(hr) {
     border: 0;

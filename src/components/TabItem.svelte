@@ -24,6 +24,7 @@
 
 <div
   class="tab"
+  data-morph="tab:{tab.id}"
   class:active
   class:asleep
   class:horizontal
@@ -45,7 +46,7 @@
   ondragover={(e) => overTab(e, tab, horizontal)}
   ondrop={finish}
 >
-  <span class="icon">
+  <span class="icon" data-icon>
     {#if l.loading}
       <span class="spin"></span>
     {:else if tab.url === HOME}
@@ -67,7 +68,7 @@
     align-items: center;
     gap: 10px;
     height: 36px;
-    padding: 0 6px 0 10px;
+    padding: 0 6px 0 11px;
     border-radius: var(--r-md);
     color: var(--muted);
     cursor: default;

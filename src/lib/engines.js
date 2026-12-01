@@ -166,14 +166,15 @@ export function transport() {
 }
 
 // A plain GET through the relay, for Shroud itself; the page has no server of its own on a CDN.
-export async function relayFetch(url, { timeout = 6000 } = {}) {
+export async function relayFetch(url, { timeout = 6000, signal, accept = '*/*' } = {}) {
   const tr = await transport();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
+  signal?.addEventListener('abort', () => ctrl.abort(), { once: true });
   try {
     // Transports never follow redirects themselves; Google's favicon service always redirects once.
     for (let hops = 0; ; hops++) {
-      const r = await tr.request(new URL(url), 'GET', null, [['accept', '*/*']], ctrl.signal);
+      const r = await tr.request(new URL(url), 'GET', null, [['accept', accept], ['accept-language', navigator.language || 'en']], ctrl.signal);
       const headers = new Headers();
       for (const [k, v] of r.headers) headers.append(k, v);
       const location = headers.get('location');
@@ -302,10 +303,14 @@ export async function clearPageCache() {
 // The assistant (server/ai.mjs), always over the HTTPS relay so it works on networks that block WebSockets.
 // Resolves to a stream of JSON lines: {r} reasoning, {c} answer text, {u} token usage.
 let aiTransport;
-export async function aiStream(payload, signal) {
+function relayClient() {
   aiTransport ??= import(/* @vite-ignore */ asset(ASSETS.httpTransport)).then((m) => new m.default({ wisp: wispUrl(), key: settings.wispKey }));
   aiTransport.catch(() => (aiTransport = null));
-  const t = await aiTransport;
+  return aiTransport;
+}
+
+export async function aiStream(payload, signal) {
+  const t = await relayClient();
   const r = await t.request(new URL('shroud-ai:chat'), 'POST', JSON.stringify(payload), [['content-type', 'application/json']], signal);
   if (r.status !== 200) throw new Error((r.body ? await new Response(r.body).text() : '') || `The assistant answered ${r.status}`);
   return r.body;

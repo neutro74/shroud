@@ -32,6 +32,7 @@
       {@const t = tabFor(pin)}
       <button
         class="pin"
+        data-morph="pin:{pin.id}"
         class:open={!!t}
         class:active={t && session.activeId === t.id}
         class:loading={t && live[t.id]?.loading}
@@ -41,7 +42,7 @@
         animate:flip={{ duration: 280 }}
         in:scale={{ start: 0.6, duration: 260 }}
       >
-        <Favicon url={pin.url} size={row ? 16 : 18} />
+        <span class="ic" data-icon><Favicon url={pin.url} size={row ? 16 : 18} /></span>
       </button>
     {/each}
     {#if !library.pins.length}
@@ -95,6 +96,10 @@
   .hint {
     font-size: 12px;
     color: var(--faint);
+  }
+  .ic {
+    display: grid;
+    place-items: center;
   }
   .pin {
     position: relative;

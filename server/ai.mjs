@@ -3,8 +3,8 @@
 import { Readable } from 'node:stream';
 
 const KEY = (process.env.DEEPSEEK_API_KEY || '').trim();
-const MODELS = { flash: 'deepseek-flash', pro: 'deepseek-v4-pro' };
-const EFFORTS = new Set(['low', 'high', 'max']);
+const MODEL = 'deepseek-flash';
+const EFFORTS = new Set(['low', 'high']);
 const MAX_MESSAGES = 80;
 const MAX_CHARS = 600_000;
 const MAX_ACTIVE = 6;
@@ -97,7 +97,7 @@ export async function aiChat(raw, signal) {
       method: 'POST',
       headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify({
-        model: MODELS[req.model] ?? MODELS.flash,
+        model: MODEL,
         reasoning_effort: EFFORTS.has(req.effort) ? req.effort : 'low',
         max_tokens: 8192,
         stream: true,
