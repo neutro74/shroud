@@ -54,8 +54,9 @@ tools/deploy-pi.sh     # installs server/ to /opt/shroud and restarts shroud.ser
 - The relay refuses loopback, LAN, link-local and tailnet (100.64/10, fd7a:) addresses after DNS (wisp-js), UDP, and
   ports below 1024 other than 80 and 443.
 - The Pi has Node but no npm, so the script installs dependencies locally and copies them over, like the hub.
-- It still needs a public address: either a Funnel port (`sudo tailscale funnel --bg --https=8443 http://127.0.0.1:8790`,
-  relay at `wss://<machine>.<tailnet>.ts.net:8443/wisp/`), or any other Wisp server.
+- It still needs a public address on port 443, since school and office networks often drop other ports. With Funnel,
+  mount just the relay's path next to anything else on 443 (`sudo tailscale funnel --bg --set-path /wisp
+  http://127.0.0.1:8790/wisp`, relay at `wss://<machine>.<tailnet>.ts.net/wisp/`), or use any other Wisp server.
 
 | Variable | Meaning |
 | --- | --- |

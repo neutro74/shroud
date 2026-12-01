@@ -18,7 +18,7 @@
       await new Promise((resolve, reject) => {
         const ws = new WebSocket(wispUrl());
         ws.binaryType = 'arraybuffer';
-        const t = setTimeout(() => (ws.close(), reject(new Error('timed out'))), 6000);
+        const t = setTimeout(() => (ws.close(), reject(new Error('did not answer. This network may be blocking it.'))), 6000);
         ws.onmessage = () => {
           clearTimeout(t);
           ws.close();
