@@ -8,7 +8,7 @@
     prefix: base + '~/p/',
     encodeUrl: function (str) {
     if (!str) return str;
-    var k = 'LcC_Jk5u8JeOkYiv';
+    var k = '9WPxrTpt4tGZBk8y';
     var b = new TextEncoder().encode(String(str));
     var o = '';
     for (var i = 0; i < b.length; i++) o += String.fromCharCode(b[i] ^ k.charCodeAt(i % k.length));
@@ -16,7 +16,7 @@
   },
     decodeUrl: function (str) {
     if (!str) return str;
-    var k = 'LcC_Jk5u8JeOkYiv';
+    var k = '9WPxrTpt4tGZBk8y';
     var parts = String(str).split('?');
     var s = decodeURIComponent(parts[0]).split('-').join('+').split('_').join('/');
     while (s.length % 4) s += '=';
@@ -33,7 +33,7 @@
     handler: base + 'a/cf2c1f15dd.js',
     client: base + 'a/9dcde7d796.js',
     bundle: base + 'a/24c817c4fe.js',
-    config: base + 'a/750a110a92.js',
+    config: base + 'a/141c3ad735.js',
     sw: base + 'a/bdaf47b5db.js',
   };
 })();
