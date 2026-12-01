@@ -71,7 +71,20 @@
     <input class="field mono" placeholder={settings.wisp || 'Built-in relay'} bind:value={settings.wisp} onchange={() => setTransport()} spellcheck="false" />
   </Row>
   <Row label="Relay key" desc="Only if the relay asks for one." stack>
-    <input class="field mono" type="password" bind:value={settings.wispKey} onchange={() => setTransport()} spellcheck="false" autocomplete="off" />
+    <input
+      class="field mono"
+      value={settings.wispKey}
+      maxlength="128"
+      onchange={(e) => {
+        // Pasted text often carries spaces or a whole line around the key; keep only the key itself.
+        settings.wispKey = e.currentTarget.value.trim().split(/\s+/)[0] ?? '';
+        e.currentTarget.value = settings.wispKey;
+        setTransport();
+      }}
+      placeholder="None"
+      spellcheck="false"
+      autocomplete="off"
+    />
   </Row>
   <Row label="Check connection" desc={ping ?? 'Opens a test connection to the relay.'}>
     <button class="btn" onclick={test} disabled={testing}><Activity size={14} strokeWidth={1.9} />{testing ? 'Testing' : 'Test'}</button>
