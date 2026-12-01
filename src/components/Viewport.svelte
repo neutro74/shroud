@@ -41,8 +41,13 @@
     <div class="error" transition:fade={{ duration: 180 }}>
       <div class="card">
         <TriangleAlert size={22} strokeWidth={1.75} />
-        <h3>{ENGINES[settings.engine].name} could not open this page</h3>
-        <p>{state.error}</p>
+        {#if state.error === 'blocked'}
+          <h3>Your network blocked this page</h3>
+          <p>A filter on this network replaced the page before it reached Shroud. Try the other engine, or a different site.</p>
+        {:else}
+          <h3>{ENGINES[settings.engine].name} could not open this page</h3>
+          <p>{state.error}</p>
+        {/if}
         <div class="row">
           <button class="btn primary" onclick={() => retry()}><RotateCw size={14} /> Try again</button>
           {#each Object.values(ENGINES).filter((e) => e.id !== settings.engine) as e (e.id)}

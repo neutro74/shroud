@@ -94,8 +94,15 @@
       href = iframe.contentWindow.location.href;
       title = iframe.contentDocument?.title;
     } catch {
+      // Only something outside Shroud (a network filter's block page) can put this frame on another origin.
+      if (!l.blocked) {
+        l.blocked = true;
+        l.loading = false;
+        l.error = 'blocked';
+      }
       return;
     }
+    l.blocked = false;
     if (!href || href === 'about:blank') return;
     hookWindow();
     let url = null;

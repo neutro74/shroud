@@ -1,7 +1,7 @@
 // One interface over the two proxy engines. Each tab's iframe gets a handle with go() and decode().
 // Every path is relative to where Shroud is hosted, so it works from a CDN subfolder (StaticDelivr) as well as a root.
 import { settings, ui, toast } from './state.svelte.js';
-import { ASSETS, PREFIX } from './assets.gen.js';
+import { ASSETS, PREFIX, codec } from './assets.gen.js';
 
 export const ENGINES = {
   scramjet: { id: 'scramjet', name: 'Scramjet', blurb: 'Newest and most compatible. Rewrites pages in your browser with a WebAssembly rewriter.' },
@@ -20,29 +20,6 @@ export const TRANSPORTS = {
 // Built in with VITE_WISP, so a CDN copy knows its relay; the setting overrides it.
 const DEFAULT_WISP = import.meta.env.VITE_WISP || '';
 
-// Same XOR codec Ultraviolet uses. Scramjet stringifies these into pages, so they must stay self-contained
-// function expressions (method shorthand would not parse once stringified).
-const xor = {
-  encode: function (str) {
-    if (!str) return str;
-    return encodeURIComponent(
-      String(str)
-        .split('')
-        .map((c, i) => (i % 2 ? String.fromCharCode(c.charCodeAt(0) ^ 2) : c))
-        .join(''),
-    );
-  },
-  decode: function (str) {
-    if (!str) return str;
-    const [input, ...search] = str.split('?');
-    return (
-      decodeURIComponent(input)
-        .split('')
-        .map((c, i) => (i % 2 ? String.fromCharCode(c.charCodeAt(0) ^ 2) : c))
-        .join('') + (search.length ? '?' + search.join('?') : '')
-    );
-  },
-};
 
 // A relay address the user typed, cleaned up: ws(s) only, always ending in a slash. Anything else is ignored.
 export function cleanRelay(text) {
@@ -156,7 +133,7 @@ async function scramjetController() {
         injectPath: asset(ASSETS.controllerInject),
         wasmPath: asset(ASSETS.scramjetWasm),
         virtualWasmPath: 'w.js',
-        codec: xor,
+        codec,
       },
       // Source map bookkeeping only helps debugging and costs memory on every script.
       scramjetConfig: { flags: { sourcemaps: false }, maskedfiles: ['inject.js', 'w.js'] },
@@ -218,11 +195,11 @@ export async function attach(iframe, engine) {
     await uvReady();
     return {
       engine,
-      go: (url) => (iframe.src = UV_PREFIX + xor.encode(url)),
+      go: (url) => (iframe.src = UV_PREFIX + codec.encode(url)),
       decode(href) {
         const u = new URL(href);
         if (!u.pathname.startsWith(UV_PREFIX)) return null;
-        return xor.decode(u.pathname.slice(UV_PREFIX.length) + u.search) + u.hash;
+        return codec.decode(u.pathname.slice(UV_PREFIX.length) + u.search) + u.hash;
       },
     };
   }
@@ -237,7 +214,7 @@ export async function attach(iframe, engine) {
       try {
         return window.$scramjet.unrewriteUrl(href, frame.context);
       } catch {
-        return xor.decode(u.pathname.slice(frame.prefix.length)) + u.hash;
+        return codec.decode(u.pathname.slice(frame.prefix.length)) + u.hash;
       }
     },
   };

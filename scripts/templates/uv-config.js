@@ -6,8 +6,8 @@
     : new URL('./', self.location.href).pathname;
   self.__uv$config = {
     prefix: base + '{{uvPrefix}}',
-    encodeUrl: Ultraviolet.codec.xor.encode,
-    decodeUrl: Ultraviolet.codec.xor.decode,
+    encodeUrl: {{codecEncode}},
+    decodeUrl: {{codecDecode}},
     handler: base + '{{uvHandler}}',
     client: base + '{{uvClient}}',
     bundle: base + '{{uvBundle}}',
