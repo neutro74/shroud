@@ -1,8 +1,9 @@
 // Lets bare-mux (Ultraviolet) drive the newer ProxyTransport modules, which use [name, value] header lists.
+import { withCache } from '../a/adc8a42b9a.js';
 const MODULES = {
   epoxy: new URL('../a/a3a69af38c.js', import.meta.url).href,
   libcurl: new URL('../a/16b7a79c09.js', import.meta.url).href,
-  https: new URL('../a/970a25967b.js', import.meta.url).href,
+  https: new URL('../a/a614c7a415.js', import.meta.url).href,
 };
 
 function toRaw(headers) {
@@ -34,8 +35,9 @@ export default class AdaptedTransport {
   async init() {
     const mod = await import(MODULES[this.opts.transport] ?? MODULES.libcurl);
     const T = mod.default;
-    this.inner = new T({ wisp: this.opts.wisp, key: this.opts.key });
-    await this.inner.init();
+    const t = new T({ wisp: this.opts.wisp, key: this.opts.key });
+    await t.init();
+    this.inner = this.opts.cache === false ? t : withCache(t);
     this.ready = true;
   }
 
