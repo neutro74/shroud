@@ -1,8 +1,27 @@
 // One service worker for both engines (Scramjet's controller relay and Ultraviolet), plus a fix for
 // StaticDelivr, which will not serve binary files itself. Paths are relative to this file.
-importScripts('vendor/uv/uv.bundle.js', 'uv.config.js', 'vendor/uv/uv.sw.js', 'vendor/controller/controller.sw.js');
 
-const uv = new UVServiceWorker();
+// Each engine loads separately, so a browser that chokes on one still gets the other; failures are
+// reported to the page instead of the whole worker failing to start.
+const failures = [];
+function load(...files) {
+  for (const f of files) {
+    try {
+      importScripts(f);
+    } catch (e) {
+      failures.push(`${f}: ${e && e.message ? e.message : e}`);
+      console.error('shroud sw: could not load', f, e);
+      return false;
+    }
+  }
+  return true;
+}
+const hasUV = load('vendor/uv/uv.bundle.js', 'uv.config.js', 'vendor/uv/uv.sw.js');
+const hasScramjet = load('vendor/controller/controller.sw.js');
+
+// Ultraviolet starts its bare-mux client on construction, so it waits until a UV page is opened.
+let uv = null;
+const uvPrefix = hasUV ? new URL(self.__uv$config.prefix, location.origin).href : null;
 
 // On cdn.staticdelivr.com/gh/<user>/<repo>/<ref>/, images and wasm come straight from GitHub instead.
 const SCOPE = new URL('./', location.href).pathname;
@@ -17,12 +36,20 @@ async function fromGitHub(path, type) {
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
 }
 
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'shroud:sw-status') event.source?.postMessage({ shroudSw: { failures, hasUV, hasScramjet } });
+});
+
 self.addEventListener('fetch', (event) => {
-  if ($scramjetController.shouldRoute(event)) {
+  if (hasScramjet && $scramjetController.shouldRoute(event)) {
     event.respondWith($scramjetController.route(event));
     return;
   }
-  if (uv.route(event)) {
+  if (uvPrefix && event.request.url.startsWith(uvPrefix)) {
+    uv ??= new UVServiceWorker();
     event.respondWith(uv.fetch(event));
     return;
   }
