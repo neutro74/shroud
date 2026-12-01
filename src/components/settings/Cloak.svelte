@@ -1,0 +1,231 @@
+<script>
+  import { tip } from '../../lib/tooltip.js';
+  import { settings, toast } from '../../lib/state.svelte.js';
+  import { PRESETS, presetIcon, presetShot, currentPreset, launchBlank, comboOf, isEmbedded } from '../../lib/cloak.svelte.js';
+  import { putFile, fileUrl } from '../../lib/db.js';
+  import Row from '../ui/Row.svelte';
+  import Group from '../ui/Group.svelte';
+  import Switch from '../ui/Switch.svelte';
+  import Segmented from '../ui/Segmented.svelte';
+  import { SquareDashed, Upload, Keyboard, X } from '@lucide/svelte';
+
+  const c = settings.cloak;
+  let recording = $state(false);
+  let overlayPreview = $state(null);
+
+  $effect(() => {
+    const v = c.overlayImage;
+    if (v?.startsWith('file:')) fileUrl(v.slice(5)).then((u) => (overlayPreview = u));
+    else overlayPreview = v || (c.preset ? presetShot(c.preset) : null);
+  });
+
+  function pick(p) {
+    c.preset = p.id;
+    c.title = '';
+    c.icon = '';
+    c.panicUrl = p.url;
+    if (!c.overlayImage?.startsWith('file:')) c.overlayImage = null;
+    c.enabled = true;
+  }
+
+  function record(e) {
+    if (!recording) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      recording = false;
+      return;
+    }
+    const combo = comboOf(e);
+    if (!combo) return;
+    c.panicKey = combo;
+    recording = false;
+    toast(`Panic key set to ${combo}`, { icon: 'check' });
+  }
+
+  async function uploadIcon(e) {
+    const file = e.currentTarget.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => (c.icon = reader.result);
+    reader.readAsDataURL(file);
+  }
+
+  async function uploadOverlay(e) {
+    const file = e.currentTarget.files?.[0];
+    if (!file) return;
+    const id = 'overlay-' + Date.now();
+    await putFile(id, file);
+    c.overlayImage = 'file:' + id;
+    toast('Overlay picture set', { icon: 'check' });
+  }
+
+  const preset = $derived(currentPreset());
+</script>
+
+<svelte:window onkeydowncapture={record} />
+
+<Group title="Tab">
+  <Row label="Cloak this tab" desc="Shows another site's name and icon in the browser tab. Alt+C toggles it.">
+    <Switch bind:checked={c.enabled} />
+  </Row>
+  <Row label="Disguise as" stack>
+    <div class="presets">
+      {#each PRESETS as p (p.id)}
+        <button class="preset" class:on={c.preset === p.id && !c.title} onclick={() => pick(p)} use:tip={p.title}>
+          <img src={presetIcon(p.id)} alt="" width="18" height="18" />
+          <span>{p.name}</span>
+        </button>
+      {/each}
+    </div>
+    <div class="tabpreview">
+      <div class="chrome-tab">
+        <img src={c.icon || (preset ? presetIcon(preset.id) : 'favicon.svg')} alt="" width="16" height="16" />
+        <span>{c.title || preset?.title || 'Shroud'}</span>
+        <X size={12} />
+      </div>
+    </div>
+  </Row>
+  <Row label="Custom title" stack>
+    <input class="field wide" placeholder={preset?.title ?? 'Title'} bind:value={c.title} />
+  </Row>
+  <Row label="Custom icon" desc="A picture used as the tab icon.">
+    {#if c.icon}<button class="btn" onclick={() => (c.icon = '')}>Reset</button>{/if}
+    <label class="btn"><Upload size={14} /> Upload<input class="hidden" type="file" accept="image/*" onchange={uploadIcon} /></label>
+  </Row>
+</Group>
+
+<Group title="Cover picture">
+  <Row label="Cover when you look away" desc="A picture of the disguise covers Shroud when the pointer leaves or another tab opens, so the tab preview shows it too.">
+    <Switch bind:checked={c.overlay} />
+  </Row>
+  {#if c.overlay}
+    <Row label="Cover when" stack>
+      <Segmented bind:value={c.overlayTrigger} options={[{ value: 'leave', label: 'Pointer leaves' }, { value: 'blur', label: 'Tab changes' }]} />
+    </Row>
+    <Row label="Picture" desc="A screenshot of your own page matches best.">
+      <div class="shot">{#if overlayPreview}<img src={overlayPreview} alt="" />{/if}</div>
+      <label class="btn"><Upload size={14} /><input class="hidden" type="file" accept="image/*" onchange={uploadOverlay} /></label>
+    </Row>
+  {/if}
+</Group>
+
+<Group title="Hide Shroud">
+  <Row label="Open in about:blank" desc={isEmbedded() ? 'Already running inside about:blank.' : 'Moves Shroud into an about:blank tab; this tab goes to the panic page.'}>
+    <button class="btn" onclick={launchBlank} disabled={isEmbedded()}><SquareDashed size={14} /> Open</button>
+  </Row>
+  <Row label="Panic key" desc="Leaves for the panic page instantly, even from inside a site.">
+    <button class="btn rec" class:recording onclick={() => (recording = !recording)}><Keyboard size={14} />{recording ? 'Press a key' : c.panicKey || 'Set'}</button>
+    {#if c.panicKey}<button class="icon-btn" use:tip={'Remove'} onclick={() => (c.panicKey = '')}><X size={14} /></button>{/if}
+  </Row>
+  <Row label="Panic page" stack>
+    <input class="field wide" bind:value={c.panicUrl} spellcheck="false" />
+  </Row>
+  <Row label="Ask before leaving" desc="The browser confirms before the tab can close.">
+    <Switch bind:checked={c.confirmLeave} />
+  </Row>
+</Group>
+
+<style>
+  .presets {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .preset {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 12.3px;
+    text-align: left;
+    box-shadow: 0 0 0 1px var(--line) inset;
+    transition:
+      background var(--t-fast),
+      box-shadow var(--t),
+      transform var(--t) var(--spring);
+  }
+  .preset span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .preset img {
+    flex: none;
+    border-radius: 4px;
+  }
+  .preset:hover {
+    background: var(--hover);
+  }
+  .preset:active {
+    transform: scale(0.97);
+  }
+  .preset.on {
+    background: var(--hover);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent) inset;
+  }
+  .tabpreview {
+    margin-top: 10px;
+    padding: 10px 12px 0;
+    border-radius: 10px;
+    background: var(--bg);
+  }
+  .chrome-tab {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 220px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 9px 9px 0 0;
+    background: #fff;
+    color: #1f1f1f;
+    font-family: system-ui, sans-serif;
+    font-size: 12px;
+  }
+  .chrome-tab span {
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .shot {
+    width: 96px;
+    height: 54px;
+    border-radius: 7px;
+    overflow: hidden;
+    background: var(--hover);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .shot img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+    display: block;
+  }
+  label.btn {
+    position: relative;
+    cursor: pointer;
+  }
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  .rec.recording {
+    color: var(--accent);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    50% {
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+  }
+  .wide {
+    width: 100%;
+  }
+</style>

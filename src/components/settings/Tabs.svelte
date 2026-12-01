@@ -1,0 +1,25 @@
+<script>
+  import { settings } from '../../lib/state.svelte.js';
+  import Group from '../ui/Group.svelte';
+  import Row from '../ui/Row.svelte';
+  import Switch from '../ui/Switch.svelte';
+  import Segmented from '../ui/Segmented.svelte';
+</script>
+
+<Group>
+  <Row label="Reopen tabs on start" desc="Restores your tabs and groups when Shroud opens.">
+    <Switch bind:checked={settings.tabs.restore} />
+  </Row>
+  <Row label="New tabs open">
+    <Segmented bind:value={settings.tabs.position} options={[{ value: 'after', label: 'Next' }, { value: 'end', label: 'At end' }]} />
+  </Row>
+  <Row label="Sleep background tabs" desc="Unloads tabs you have not looked at, to save memory." stack>
+    <Segmented
+      bind:value={settings.tabs.sleepMinutes}
+      options={[{ value: 0, label: 'Never' }, { value: 10, label: '10 min' }, { value: 30, label: '30 min' }, { value: 60, label: '1 hour' }]}
+    />
+  </Row>
+  <Row label="Bookmarks bar" desc="Under the toolbar in the top bar layout.">
+    <Switch bind:checked={settings.bookmarksBar} />
+  </Row>
+</Group>

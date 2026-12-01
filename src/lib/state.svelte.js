@@ -1,0 +1,167 @@
+// App-wide reactive state. Everything in `settings`, `session` and `library` is saved to localStorage.
+const PREFIX = 'shroud:';
+
+export const DEFAULT_SETTINGS = {
+  v: 5,
+  theme: 'dark',
+  accent: 'mono',
+  layout: 'sidebar',
+  sidebarSide: 'left',
+  sidebarWidth: 268,
+  sidebarCollapsed: false,
+  devtoolsWidth: 560,
+  radius: 14,
+  motion: 'full',
+  font: 'geist',
+  background: { kind: 'constellation', intensity: 1, customId: null, customType: null, fit: 'cover', dim: 0.25, blur: 0 },
+  engine: 'scramjet',
+  transport: 'libcurl',
+  wisp: '',
+  wispKey: '',
+  search: { engine: 'google', suggestions: true },
+  home: { clock: true, seconds: false, h24: false, shortcuts: true, greeting: false },
+  tabs: { restore: true, position: 'after', sleepMinutes: 30, closeConfirm: false },
+  bookmarksBar: true,
+  cloak: {
+    enabled: false,
+    preset: 'classroom',
+    title: '',
+    icon: '',
+    overlay: false,
+    overlayImage: null,
+    overlayTrigger: 'leave',
+    panicKey: '',
+    panicUrl: 'https://classroom.google.com/',
+    confirmLeave: false,
+  },
+  onboarded: false,
+};
+
+function isObj(v) {
+  return v && typeof v === 'object' && !Array.isArray(v);
+}
+
+// Fills in defaults for keys added after the user's data was saved.
+function merge(base, saved) {
+  if (!isObj(base) || !isObj(saved)) return saved === undefined ? structuredClone(base) : saved;
+  const out = structuredClone(base);
+  for (const k of Object.keys(saved)) out[k] = k in base ? merge(base[k], saved[k]) : saved[k];
+  return out;
+}
+
+function load(name, fallback) {
+  try {
+    const raw = localStorage.getItem(PREFIX + name);
+    return raw ? merge(fallback, JSON.parse(raw)) : structuredClone(fallback);
+  } catch {
+    return structuredClone(fallback);
+  }
+}
+
+function persist(name, value, delay = 250) {
+  let timer;
+  $effect(() => {
+    const json = JSON.stringify(value);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      try {
+        localStorage.setItem(PREFIX + name, json);
+      } catch (e) {
+        console.warn('shroud: could not save', name, e);
+      }
+    }, delay);
+  });
+}
+
+export const settings = $state(load('settings', DEFAULT_SETTINGS));
+if (!['scramjet', 'uv'].includes(settings.engine)) settings.engine = 'scramjet';
+// v2: monochrome became the default look.
+if ((settings.v ?? 1) < 2) {
+  settings.theme = 'mono';
+  settings.accent = null;
+  settings.v = 2;
+}
+// v3: the Ocean background became Waves; backgrounds stopped reacting to the pointer.
+if (settings.v < 3) {
+  if (settings.background.kind === 'ocean') settings.background.kind = 'waves';
+  delete settings.background.interactive;
+  delete settings.inset;
+  settings.v = 3;
+}
+// v4: the new tab page dropped the greeting by default.
+if (settings.v < 4) {
+  settings.home.greeting = false;
+  settings.v = 4;
+}
+// v5: named themes became dark, light or system plus an accent; panels moved to the right rail.
+if (settings.v < 5) {
+  settings.theme = ['paper', 'frost', 'light'].includes(settings.theme) ? 'light' : settings.theme === 'system' ? 'system' : 'dark';
+  settings.accent = 'mono';
+  settings.v = 5;
+}
+export const session = $state(load('session', { tabs: [], activeId: null, groups: [] }));
+export const library = $state(load('library', { pins: [], bookmarks: [] }));
+export const history = $state(load('history', { items: [] }));
+
+// Per-tab state that is never saved (loading, navigation ability, the live frame).
+export const live = $state({});
+
+export const ui = $state({
+  focusHome: 0,
+  focusAddress: 0,
+  // Which panel the right rail has open: 'bookmarks', 'history', 'devtools', 'settings' or null.
+  drawer: null,
+  settingsJump: null,
+  menu: null,
+  peek: false,
+  toasts: [],
+  dragging: null,
+  cloakCovered: false,
+  engineStatus: 'idle',
+  engineError: '',
+});
+
+$effect.root(() => {
+  persist('settings', settings);
+  persist('session', session);
+  persist('library', library);
+  persist('history', history, 1000);
+});
+
+export function resetSettings() {
+  const fresh = structuredClone(DEFAULT_SETTINGS);
+  fresh.onboarded = true;
+  for (const k of Object.keys(fresh)) settings[k] = fresh[k];
+}
+
+export function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+let toastSeq = 0;
+export function toast(text, opts = {}) {
+  const id = ++toastSeq;
+  ui.toasts.push({ id, text, icon: opts.icon ?? null, action: opts.action ?? null });
+  setTimeout(() => dismissToast(id), opts.duration ?? 3200);
+  return id;
+}
+
+export function dismissToast(id) {
+  const i = ui.toasts.findIndex((t) => t.id === id);
+  if (i !== -1) ui.toasts.splice(i, 1);
+}
+
+export function exportData() {
+  return JSON.stringify({ shroud: 1, settings, library, session: { groups: session.groups, tabs: session.tabs } }, null, 2);
+}
+
+export function importData(json) {
+  const data = JSON.parse(json);
+  if (!data || data.shroud !== 1) throw new Error('Not a Shroud backup');
+  if (data.settings) Object.assign(settings, merge(DEFAULT_SETTINGS, data.settings));
+  if (data.library) Object.assign(library, merge({ pins: [], bookmarks: [] }, data.library));
+  if (data.session) {
+    session.groups = data.session.groups ?? [];
+    session.tabs = data.session.tabs ?? [];
+  }
+}

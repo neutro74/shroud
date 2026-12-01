@@ -1,0 +1,73 @@
+export default async ({ page, BASE }) => {
+  const shot = (n, clip) => page.screenshot({ path: `run/shots/r3-${n}.png`, ...(clip ? { clip } : {}) });
+  await page.goto(BASE);
+  await page.waitForTimeout(1800);
+  await shot('clock', { x: 560, y: 220, width: 560, height: 220 });
+  // Home menu
+  await page.mouse.click(1000, 760, { button: 'right' });
+  await page.waitForTimeout(400);
+  await page.locator('.menu .item', { hasText: 'Background' }).hover();
+  await page.waitForTimeout(400);
+  await shot('home-menu');
+  await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
+  // Two sites, a group
+  await page.keyboard.press('Control+k'); await page.keyboard.type('en.wikipedia.org/wiki/Fog'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(3500);
+  await page.keyboard.press('Alt+KeyT'); await page.waitForTimeout(200);
+  await page.keyboard.press('Control+k'); await page.keyboard.type('github.com'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(3000);
+  await page.keyboard.press('Alt+KeyT'); await page.waitForTimeout(200);
+  await page.keyboard.press('Control+k'); await page.keyboard.type('example.com'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(2500);
+  const tab = page.locator('.sidebar .tab', { hasText: 'GitHub' });
+  await tab.click({ button: 'right' });
+  await page.waitForTimeout(300);
+  await page.locator('.menu .item', { hasText: 'Add to group' }).hover();
+  await page.waitForTimeout(400);
+  await shot('tab-menu');
+  const nb = await page.locator('.menu.sub .item', { hasText: 'New group' }).boundingBox();
+  await page.mouse.move(nb.x + 20, nb.y + nb.height / 2, { steps: 6 });
+  await page.mouse.click(nb.x + 20, nb.y + nb.height / 2);
+  await page.waitForTimeout(500);
+  await page.locator('.sidebar .tab', { hasText: 'Example' }).click({ button: 'right' });
+  await page.locator('.menu .item', { hasText: 'Add to group' }).hover();
+  await page.waitForTimeout(300);
+  const nb2 = await page.locator('.menu.sub .item', { hasText: 'New group' }).boundingBox();
+  await page.mouse.move(nb2.x + 20, nb2.y + nb2.height / 2, { steps: 6 });
+  await page.mouse.click(nb2.x + 20, nb2.y + nb2.height / 2);
+  await page.waitForTimeout(400);
+  // Right-click a link inside Wikipedia
+  await page.locator('.sidebar .tab', { hasText: 'Wikipedia' }).click();
+  await page.waitForTimeout(800);
+  const fr = page.frameLocator('iframe.active');
+  await fr.locator('#mw-content-text p a').nth(2).click({ button: 'right' });
+  await page.waitForTimeout(400);
+  await shot('page-menu');
+  await page.keyboard.press('Escape');
+  // Rail ring + drawer switch
+  await page.locator('.rail .r-btn[data-id="devtools"]').click();
+  await page.waitForTimeout(4500);
+  await shot('devtools');
+  await page.locator('.rail .r-btn[data-id="settings"]').click();
+  await page.waitForTimeout(200);
+  await shot('switch-mid');
+  await page.waitForTimeout(600);
+  await shot('settings');
+  await page.locator('.rail .r-btn[data-id="settings"]').click();
+  await page.waitForTimeout(600);
+  // Slim tab bar
+  await page.keyboard.press('Alt+KeyS');
+  await page.waitForTimeout(200);
+  await shot('slim-mid');
+  await page.waitForTimeout(700);
+  await page.locator('.mini .mt').nth(1).hover();
+  await page.waitForTimeout(600);
+  await shot('slim');
+  await page.keyboard.press('Alt+KeyS');
+  await page.waitForTimeout(600);
+  await shot('addr-idle', { x: 360, y: 0, width: 720, height: 46 });
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('fog');
+  await page.waitForTimeout(1200);
+  await shot('addr-edit', { x: 360, y: 0, width: 720, height: 420 });
+};

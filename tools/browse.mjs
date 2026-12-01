@@ -1,0 +1,26 @@
+// Drives Shroud in Chromium for checks and screenshots: node tools/browse.mjs <script.mjs>
+import { chromium } from 'playwright-core';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+
+function chromePath() {
+  const base = join(homedir(), '.cache/ms-playwright');
+  const dir = readdirSync(base).filter((d) => d.startsWith('chromium-')).sort().pop();
+  const p = join(base, dir, 'chrome-linux64/chrome');
+  if (existsSync(p)) return p;
+  return join(base, dir, 'chrome-linux/chrome');
+}
+
+const BASE = process.env.SHROUD_URL || 'http://localhost:8790/';
+const browser = await chromium.launch({ executablePath: chromePath(), headless: process.env.HEADED !== '1', args: ['--disable-gpu-sandbox'] });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const page = await context.newPage();
+page.on('console', (m) => process.env.QUIET !== '1' && console.log(`[console.${m.type()}]`, m.text().slice(0, 300)));
+page.on('pageerror', (e) => console.log('[pageerror]', process.env.V ? e.stack?.slice(0, 600) : e.message));
+const mod = await import(resolve(process.argv[2]));
+try {
+  await mod.default({ page, context, browser, BASE });
+} finally {
+  await browser.close();
+}

@@ -1,0 +1,40 @@
+{
+  "name": "shroud",
+  "version": "0.1.0",
+  "description": "Shroud: a customizable web proxy browser",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "build": "node scripts/vendor.mjs && vite build",
+    "watch": "node scripts/vendor.mjs && vite build --watch",
+    "start": "node server/index.mjs",
+    "check:engines": "node tools/browse.mjs tests/engines.mjs",
+    "cloak-assets": "node tools/cloak-assets.mjs"
+  },
+  "license": "AGPL-3.0-only",
+  "devDependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@lucide/svelte": "^1.84.0",
+    "@mercuryworkshop/bare-mux": "^2.1.9",
+    "@mercuryworkshop/epoxy-transport": "^3.0.2",
+    "@mercuryworkshop/libcurl-transport": "^2.0.6",
+    "@mercuryworkshop/proxy-transports": "^1.0.2",
+    "@mercuryworkshop/scramjet": "^2.1.0",
+    "@mercuryworkshop/scramjet-controller": "^0.1.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "@titaniumnetwork-dev/ultraviolet": "^3.2.10",
+    "chii": "^1.15.5",
+    "chobitsu": "^1.8.6",
+    "playwright-core": "^1.65.1",
+    "svelte": "^5.59.2",
+    "vite": "^8.4.0"
+  },
+  "dependencies": {
+    "@mercuryworkshop/wisp-js": "^0.5.4"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  }
+}

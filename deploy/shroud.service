@@ -1,0 +1,28 @@
+[Unit]
+Description=Shroud Wisp relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shroud
+ExecStart=/usr/bin/node /opt/shroud/server/index.mjs
+Environment=PORT=8790 HOST=127.0.0.1 TRUST_PROXY=1 STATIC=0 NODE_ENV=production
+Environment=ORIGINS=https://cdn.staticdelivr.com
+# RELAY_KEY=... lives here, readable by root only
+EnvironmentFile=-/etc/shroud.env
+StateDirectory=shroud
+WorkingDirectory=/var/lib/shroud
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

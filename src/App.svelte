@@ -1,0 +1,260 @@
+<script>
+  import { onMount } from 'svelte';
+  import { settings, ui } from './lib/state.svelte.js';
+  import { themeById, applyTheme, accentHex, onSystemChange } from './lib/themes.js';
+  import { activeTab, restoreSession, sleepIdleTabs, closeMenus } from './lib/tabs.svelte.js';
+  import { watchKeys } from './lib/keys.svelte.js';
+  import { initCloak, isEmbedded } from './lib/cloak.svelte.js';
+  import { prepare } from './lib/engines.js';
+  import { HOME } from './lib/url.js';
+  import Background from './components/Background.svelte';
+  import Sidebar from './components/Sidebar.svelte';
+  import MiniTabs from './components/MiniTabs.svelte';
+  import TopBar from './components/TopBar.svelte';
+  import Toolbar from './components/Toolbar.svelte';
+  import BookmarksBar from './components/BookmarksBar.svelte';
+  import Drawer from './components/Drawer.svelte';
+  import Rail from './components/Rail.svelte';
+  import Viewport from './components/Viewport.svelte';
+  import Menu from './components/ui/Menu.svelte';
+  import Toasts from './components/ui/Toasts.svelte';
+  import CloakOverlay from './components/CloakOverlay.svelte';
+
+  let systemTick = $state(0);
+  $effect(() => onSystemChange(() => systemTick++));
+  $effect(() => {
+    systemTick;
+    applyTheme(themeById(settings.theme), accentHex(settings.accent));
+  });
+
+  $effect(() => {
+    const root = document.documentElement;
+    root.dataset.motion = settings.motion;
+    root.dataset.font = settings.font;
+    root.style.setProperty('--radius', settings.radius + 'px');
+  });
+
+  const onSite = $derived.by(() => {
+    const t = activeTab();
+    return !!t && t.url !== HOME;
+  });
+  const sidebar = $derived(settings.layout === 'sidebar');
+  const collapsed = $derived(sidebar && settings.sidebarCollapsed);
+  const left = $derived(settings.sidebarSide === 'left');
+
+  function startResize(e) {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = settings.sidebarWidth;
+    const dir = left ? 1 : -1;
+    const move = (ev) => (settings.sidebarWidth = Math.max(200, Math.min(420, startW + (ev.clientX - startX) * dir)));
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      document.body.classList.remove('resizing');
+    };
+    document.body.classList.add('resizing');
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  }
+
+  onMount(() => {
+    restoreSession();
+    watchKeys(window);
+    initCloak();
+    prepare().catch(() => {});
+    const t = setInterval(sleepIdleTabs, 60_000);
+    if (isEmbedded()) document.documentElement.dataset.embedded = '';
+    return () => clearInterval(t);
+  });
+</script>
+
+<Background quiet={onSite} />
+
+<div class="desk">
+  <div class="window" role="application">
+    {#if !sidebar}<TopBar />{/if}
+    <Toolbar />
+    {#if !sidebar}<BookmarksBar />{/if}
+
+    <div class="body" class:right={!left} class:bare={!sidebar}>
+      {#if sidebar}
+        <div class="side-slot" class:shut={collapsed} style:--w="{settings.sidebarWidth}px">
+          <div class="side-inner full" inert={collapsed}><Sidebar /></div>
+          <div class="side-inner slim" inert={!collapsed}><MiniTabs /></div>
+          {#if !collapsed}<div class="resize" onpointerdown={startResize} role="separator" aria-orientation="vertical"></div>{/if}
+        </div>
+      {/if}
+
+      <main class="stage" class:site={onSite}>
+        <Viewport />
+      </main>
+
+      <Drawer />
+      <Rail />
+
+    </div>
+  </div>
+</div>
+
+<Menu />
+<Toasts />
+<CloakOverlay />
+
+<svelte:window
+  onpointerdown={(e) => !e.target.closest?.('.menu') && closeMenus()}
+  oncontextmenu={(e) => !e.defaultPrevented && !e.target.closest?.('input, textarea, [contenteditable]') && e.preventDefault()}
+/>
+
+<style>
+  .desk {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+  }
+  .window {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
+  .window > :global(.toolbar),
+  .window > :global(.top),
+  .window > :global(.bmbar),
+  .side-slot {
+    position: relative;
+    z-index: 2;
+  }
+  /* Left to right: tabs, page, drawer, rail. A right-hand tab column sits between the drawer and the rail. */
+  .body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    padding: 0 0 8px 0;
+  }
+  .body.bare,
+  .body.right {
+    padding-left: 8px;
+  }
+  .body.right .side-slot {
+    order: 3;
+  }
+  .body.right :global(.rail) {
+    order: 4;
+  }
+  /* Full tab column and the slim icon strip share the slot; its width glides between them while
+     one fades and slides out and the other in. */
+  .side-slot {
+    display: flex;
+    flex: none;
+    width: var(--w);
+    overflow: hidden;
+    transition: width 440ms var(--glide);
+  }
+  .side-slot.shut {
+    width: 56px;
+  }
+  .side-inner {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    transition:
+      transform 440ms var(--glide),
+      opacity 260ms var(--ease);
+  }
+  .side-inner.full {
+    width: var(--w);
+  }
+  .side-inner :global(.sidebar) {
+    width: 100%;
+  }
+  .side-inner.slim {
+    width: 56px;
+    opacity: 0;
+    transform: translateX(-12px);
+    pointer-events: none;
+  }
+  .side-slot.shut > .full {
+    opacity: 0;
+    transform: translateX(-40px);
+    pointer-events: none;
+  }
+  .side-slot.shut > .slim {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition-delay: 120ms;
+  }
+  :global(body.resizing) .side-slot {
+    transition: none;
+  }
+  .resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 8px;
+    cursor: col-resize;
+    z-index: 5;
+  }
+  .right .resize {
+    right: auto;
+    left: 0;
+  }
+  .resize::after {
+    content: '';
+    position: absolute;
+    top: 40%;
+    bottom: 40%;
+    left: 3px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--text);
+    opacity: 0;
+    transition:
+      opacity var(--t),
+      top var(--t) var(--ease),
+      bottom var(--t) var(--ease);
+  }
+  .resize:hover::after,
+  :global(body.resizing) .resize::after {
+    opacity: 0.35;
+    top: 20%;
+    bottom: 20%;
+  }
+  :global(body.resizing) {
+    cursor: col-resize;
+    user-select: none;
+  }
+  :global(body.resizing iframe) {
+    pointer-events: none;
+  }
+  .stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    z-index: 1;
+    border-radius: var(--radius);
+    /* The huge shadow is the window's chrome colour everywhere except the page, so the start page
+       shows the live background while toolbar and tabs sit on solid chrome. */
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 0 0 200vmax var(--chrome);
+    transition: box-shadow var(--t-slow) var(--ease);
+  }
+  .stage.site {
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 4px 18px -6px rgba(0, 0, 0, 0.35),
+      0 0 0 200vmax var(--chrome);
+  }
+</style>

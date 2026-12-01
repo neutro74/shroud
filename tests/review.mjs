@@ -1,0 +1,45 @@
+// Screens for review: home, toolbar on a site, palette, history view, sidebar mid-slide, top layout library.
+export default async ({ page, BASE }) => {
+  const shot = (n, clip) => page.screenshot({ path: `run/shots/review-${n}.png`, ...(clip ? { clip } : {}) });
+  await page.goto(BASE);
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('shroud:settings') || '{}');
+    s.background = { ...(s.background || {}), kind: 'waves' };
+    localStorage.setItem('shroud:settings', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.waitForTimeout(2200);
+  await shot('home');
+  await page.keyboard.press('Control+k'); await page.keyboard.type('en.wikipedia.org/wiki/Fog'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(3500);
+  await page.keyboard.press('Alt+KeyB');
+  await page.keyboard.press('Alt+KeyT'); await page.waitForTimeout(300);
+  await page.keyboard.press('Control+k'); await page.keyboard.type('github.com'); await page.keyboard.press('Enter');
+  await page.waitForTimeout(3500);
+  await shot('site');
+  await page.keyboard.press('Control+k'); await page.keyboard.type('fo');
+  await page.waitForTimeout(1200);
+  await shot('palette');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  await page.locator('.sidebar footer .icon-btn').nth(1).click();
+  await page.waitForTimeout(160);
+  await shot('history-mid');
+  await page.waitForTimeout(600);
+  await shot('history');
+  await page.locator('.sidebar footer .icon-btn').nth(1).click();
+  await page.waitForTimeout(600);
+  await page.mouse.move(700, 400);
+  await page.keyboard.press('Alt+KeyS');
+  await page.waitForTimeout(170);
+  await shot('slide-mid');
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Alt+KeyS');
+  await page.waitForTimeout(700);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('shroud:settings')); s.layout = 'top'; localStorage.setItem('shroud:settings', JSON.stringify(s)); });
+  await page.reload();
+  await page.waitForTimeout(3000);
+  await page.locator('.toolbar .trail .icon-btn').nth(3).click();
+  await page.waitForTimeout(700);
+  await shot('top-library');
+};
