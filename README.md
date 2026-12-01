@@ -84,8 +84,11 @@ Shroud page ── one iframe per tab
    └─ Ultraviolet: sw.js (UV) ⇄ bare-mux SharedWorker ⇄ transport adapter ⇄ libcurl/Epoxy ⇄ Wisp
 ```
 
-- `public/sw.js` is the one service worker for both engines (`~/sj/` and `~/uv/` under the app's folder).
-- libcurl is the default transport; Epoxy's HTTP/2 client fails on YouTube. `public/transport/baremux-adapter.mjs` lets
+- Engine files ship under content-hash names in `a/` (school filters block well-known paths such as `uv.bundle.js`).
+  `scripts/vendor.mjs` copies them, generates `sw.js`, Ultraviolet's config and the bare-mux adapter from
+  `scripts/templates/`, and writes `src/lib/assets.gen.js` for the app.
+- `sw.js` is the one service worker for both engines (`~/q/` for Scramjet and `~/p/` for Ultraviolet under the app's folder).
+- libcurl is the default transport; Epoxy's HTTP/2 client fails on YouTube. the bare-mux adapter (`scripts/templates/baremux-adapter.js`) lets
   bare-mux drive the newer transports, which take `[name, value]` header lists instead of objects.
 - URLs are XOR-encoded in both engines, so frame URLs do not show the real address.
 - The app tracks each tab's real URL by decoding the frame's location, so engine switches, history, bookmarks and pins

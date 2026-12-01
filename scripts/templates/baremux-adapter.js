@@ -1,7 +1,7 @@
 // Lets bare-mux (Ultraviolet) drive the newer ProxyTransport modules, which use [name, value] header lists.
 const MODULES = {
-  epoxy: new URL('../vendor/epoxy/index.esm.js', import.meta.url).href,
-  libcurl: new URL('../vendor/libcurl/index.esm.js', import.meta.url).href,
+  epoxy: new URL('../{{epoxy}}', import.meta.url).href,
+  libcurl: new URL('../{{libcurl}}', import.meta.url).href,
 };
 
 function toRaw(headers) {

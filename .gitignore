@@ -1,6 +1,8 @@
 node_modules/
 dist/
-public/vendor/
+public/a/
+public/sw.js
+src/lib/assets.gen.js
 run/
 *.log
 build/

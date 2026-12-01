@@ -1,37 +1,81 @@
-// Copies the proxy engines' browser files into public/vendor so Vite ships them untouched.
-import { cpSync, mkdirSync, rmSync, existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+// Copies the proxy engines' browser files into public/a under content-hash names, generates the service
+// worker, Ultraviolet's config and the bare-mux adapter to point at them, and writes src/lib/assets.gen.js
+// for the app. School filters block well-known engine paths (uv.bundle.js and friends), so nothing ships
+// under its usual name.
+import { cpSync, mkdirSync, rmSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const nm = join(root, 'node_modules');
-const out = join(root, 'public', 'vendor');
+const DIR = 'a';
+const out = join(root, 'public', DIR);
 
-const files = {
-  scramjet: ['@mercuryworkshop/scramjet/dist', ['scramjet.js', 'scramjet.wasm']],
-  controller: ['@mercuryworkshop/scramjet-controller/dist', ['controller.api.js', 'controller.inject.js', 'controller.sw.js']],
-  uv: ['@titaniumnetwork-dev/ultraviolet/dist', ['uv.bundle.js', 'uv.client.js', 'uv.handler.js', 'uv.sw.js']],
-  // The ES module builds are published as .esm.js: StaticDelivr refuses to serve .mjs files.
-  baremux: ['@mercuryworkshop/bare-mux/dist', ['index.js', ['index.mjs', 'index.esm.js'], 'worker.js']],
-  epoxy: ['@mercuryworkshop/epoxy-transport/dist', [['index.mjs', 'index.esm.js']]],
-  libcurl: ['@mercuryworkshop/libcurl-transport/dist', [['index.mjs', 'index.esm.js']]],
+// Proxied pages live under these, below the app folder.
+const PREFIX = { scramjet: '~/q/', uv: '~/p/' };
+
+const sources = {
+  scramjet: '@mercuryworkshop/scramjet/dist/scramjet.js',
+  scramjetWasm: '@mercuryworkshop/scramjet/dist/scramjet.wasm',
+  controllerApi: '@mercuryworkshop/scramjet-controller/dist/controller.api.js',
+  controllerInject: '@mercuryworkshop/scramjet-controller/dist/controller.inject.js',
+  controllerSw: '@mercuryworkshop/scramjet-controller/dist/controller.sw.js',
+  uvBundle: '@titaniumnetwork-dev/ultraviolet/dist/uv.bundle.js',
+  uvClient: '@titaniumnetwork-dev/ultraviolet/dist/uv.client.js',
+  uvHandler: '@titaniumnetwork-dev/ultraviolet/dist/uv.handler.js',
+  uvSw: '@titaniumnetwork-dev/ultraviolet/dist/uv.sw.js',
+  // ES module builds get a .js name: StaticDelivr refuses to serve .mjs files.
+  baremux: '@mercuryworkshop/bare-mux/dist/index.mjs',
+  baremuxWorker: '@mercuryworkshop/bare-mux/dist/worker.js',
+  epoxy: '@mercuryworkshop/epoxy-transport/dist/index.mjs',
+  libcurl: '@mercuryworkshop/libcurl-transport/dist/index.mjs',
+  chobitsu: 'chobitsu/dist/chobitsu.js',
 };
 
-// Chrome DevTools frontend (from Chii) and the in-page protocol engine it talks to.
-const trees = { devtools: 'chii/public/front_end' };
-files.chobitsu = ['chobitsu/dist', ['chobitsu.js']];
+const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
+const names = {};
 
 rmSync(out, { recursive: true, force: true });
-for (const [name, dir] of Object.entries(trees)) {
-  cpSync(join(nm, dir), join(out, name), { recursive: true, filter: (src) => !/[\\/](Tests\.js|legacy_test_runner|integration_test_runner\.html)$/.test(src) });
+rmSync(join(root, 'public', 'vendor'), { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+function emit(key, buf, ext) {
+  const name = `${DIR}/${hash(buf)}${ext}`;
+  writeFileSync(join(root, 'public', name), buf);
+  names[key] = name;
 }
-for (const [name, [dir, list]] of Object.entries(files)) {
-  mkdirSync(join(out, name), { recursive: true });
-  for (const entry of list) {
-    const [f, as] = Array.isArray(entry) ? entry : [entry, entry];
-    const src = join(nm, dir, f);
-    if (!existsSync(src)) throw new Error(`missing ${src}`);
-    cpSync(src, join(out, name, as));
-  }
+
+for (const [key, rel] of Object.entries(sources)) {
+  const src = join(nm, rel);
+  if (!existsSync(src)) throw new Error(`missing ${src}`);
+  emit(key, readFileSync(src), extname(rel) === '.wasm' ? '.wasm' : '.js');
 }
-console.log('vendor: copied engine files to public/vendor');
+
+const fill = (text, extra = {}) => text.replace(/\{\{(\w+)\}\}/g, (_, k) => {
+  const v = { ...names, ...extra, dir: DIR, uvPrefix: PREFIX.uv }[k];
+  if (v === undefined) throw new Error(`template key ${k} has no value`);
+  return v;
+});
+const template = (f) => readFileSync(join(root, 'scripts', 'templates', f), 'utf8');
+
+// The config names itself, so its hash is taken over the text before its own name goes in.
+const uvConfigText = template('uv-config.js');
+names.uvConfig = `${DIR}/${hash(fill(uvConfigText, { uvConfig: '' }))}.js`;
+writeFileSync(join(root, 'public', names.uvConfig), fill(uvConfigText));
+
+emit('baremuxAdapter', Buffer.from(fill(template('baremux-adapter.js'))), '.js');
+writeFileSync(join(root, 'public', 'sw.js'), fill(template('sw.js')));
+
+// Chrome DevTools frontend (from Chii): a whole tree of modules, kept together under a neutral folder.
+cpSync(join(nm, 'chii/public/front_end'), join(out, 'dt'), {
+  recursive: true,
+  filter: (src) => !/[\\/](Tests\.js|legacy_test_runner|integration_test_runner\.html)$/.test(src),
+});
+names.devtools = `${DIR}/dt/chii_app.html`;
+
+writeFileSync(
+  join(root, 'src', 'lib', 'assets.gen.js'),
+  `// Generated by scripts/vendor.mjs. Engine files by content-hash name, relative to the app folder.\nexport const ASSETS = ${JSON.stringify(names, null, 2)};\nexport const PREFIX = ${JSON.stringify(PREFIX)};\n`,
+);
+console.log(`vendor: ${Object.keys(names).length} engine files in public/${DIR}`);

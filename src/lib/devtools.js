@@ -2,10 +2,11 @@
 // that runs inside the proxied page of the active tab. Both frames share Shroud's origin, so messages go
 // through postMessage on one side and direct calls on the other.
 import { asset } from './engines.js';
+import { ASSETS } from './assets.gen.js';
 
 let chobitsuSource;
 async function source() {
-  chobitsuSource ??= fetch(asset('vendor/chobitsu/chobitsu.js')).then((r) => {
+  chobitsuSource ??= fetch(asset(ASSETS.chobitsu)).then((r) => {
     if (!r.ok) throw new Error('DevTools engine missing');
     return r.text();
   });
@@ -13,7 +14,7 @@ async function source() {
 }
 
 export function frontendUrl() {
-  return asset('vendor/devtools/chii_app.html') + '#?embedded=' + encodeURIComponent(location.origin);
+  return asset(ASSETS.devtools) + '#?embedded=' + encodeURIComponent(location.origin);
 }
 
 // Puts chobitsu into the page's own window (once per document) and returns it.

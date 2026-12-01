@@ -1,6 +1,7 @@
 // One interface over the two proxy engines. Each tab's iframe gets a handle with go() and decode().
 // Every path is relative to where Shroud is hosted, so it works from a CDN subfolder (StaticDelivr) as well as a root.
 import { settings, ui, toast } from './state.svelte.js';
+import { ASSETS, PREFIX } from './assets.gen.js';
 
 export const ENGINES = {
   scramjet: { id: 'scramjet', name: 'Scramjet', blurb: 'Newest and most compatible. Rewrites pages in your browser with a WebAssembly rewriter.' },
@@ -12,8 +13,8 @@ export const BASE = new URL('./', document.baseURI);
 export const asset = (path) => new URL(path, BASE).href;
 
 export const TRANSPORTS = {
-  libcurl: { name: 'libcurl', path: 'vendor/libcurl/index.esm.js' },
-  epoxy: { name: 'Epoxy', path: 'vendor/epoxy/index.esm.js' },
+  libcurl: { name: 'libcurl', path: ASSETS.libcurl },
+  epoxy: { name: 'Epoxy', path: ASSETS.epoxy },
 };
 
 // Built in with VITE_WISP, so a CDN copy knows its relay; the setting overrides it.
@@ -125,20 +126,21 @@ let scramjet;
 async function scramjetController() {
   scramjet ??= (async () => {
     const reg = await serviceWorker();
-    await loadScript(asset('vendor/scramjet/scramjet.js'));
-    await loadScript(asset('vendor/controller/controller.api.js'));
+    await loadScript(asset(ASSETS.scramjet));
+    await loadScript(asset(ASSETS.controllerApi));
     const controller = new window.$scramjetController.Controller({
       serviceworker: reg.active,
       transport: await transport(),
       config: {
-        prefix: BASE.pathname + '~/sj/',
-        scramjetPath: asset('vendor/scramjet/scramjet.js'),
-        injectPath: asset('vendor/controller/controller.inject.js'),
-        wasmPath: asset('vendor/scramjet/scramjet.wasm'),
+        prefix: BASE.pathname + PREFIX.scramjet,
+        scramjetPath: asset(ASSETS.scramjet),
+        injectPath: asset(ASSETS.controllerInject),
+        wasmPath: asset(ASSETS.scramjetWasm),
+        virtualWasmPath: 'w.js',
         codec: xor,
       },
       // Source map bookkeeping only helps debugging and costs memory on every script.
-      scramjetConfig: { flags: { sourcemaps: false } },
+      scramjetConfig: { flags: { sourcemaps: false }, maskedfiles: ['inject.js', 'w.js'] },
     });
     await controller.wait();
     return controller;
@@ -147,15 +149,15 @@ async function scramjetController() {
   return scramjet;
 }
 
-const UV_PREFIX = BASE.pathname + '~/uv/';
-const BAREMUX_ADAPTER = asset('transport/baremux-adapter.js');
+const UV_PREFIX = BASE.pathname + PREFIX.uv;
+const BAREMUX_ADAPTER = asset(ASSETS.baremuxAdapter);
 
 let bareMux;
 async function uvReady() {
   bareMux ??= (async () => {
     await serviceWorker();
-    const { BareMuxConnection } = await import(/* @vite-ignore */ asset('vendor/baremux/index.esm.js'));
-    const conn = new BareMuxConnection(asset('vendor/baremux/worker.js'));
+    const { BareMuxConnection } = await import(/* @vite-ignore */ asset(ASSETS.baremux));
+    const conn = new BareMuxConnection(asset(ASSETS.baremuxWorker));
     await conn.setTransport(BAREMUX_ADAPTER, [{ wisp: wispUrl(), transport: settings.transport }]);
     return conn;
   })();
