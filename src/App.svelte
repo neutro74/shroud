@@ -1,4 +1,5 @@
 <script>
+  import { isInternal, pageOf } from './lib/pages.js';
   import { onMount, tick } from 'svelte';
   import { prepareMorph } from './lib/morph.js';
   import { settings, ui } from './lib/state.svelte.js';
@@ -20,6 +21,10 @@
   import Menu from './components/ui/Menu.svelte';
   import Toasts from './components/ui/Toasts.svelte';
   import CloakOverlay from './components/CloakOverlay.svelte';
+  import Gate from './components/Gate.svelte';
+  import Announcement from './components/Announcement.svelte';
+  import { account, checkSession } from './lib/account.svelte.js';
+  import { fade } from 'svelte/transition';
 
   let systemTick = $state(0);
   $effect(() => onSystemChange(() => systemTick++));
@@ -37,8 +42,18 @@
 
   const onSite = $derived.by(() => {
     const t = activeTab();
-    return !!t && t.url !== HOME;
+    return !!t && !isInternal(t.url);
   });
+  // Engines start once signed in: the session token is the relay key.
+  const signedIn = $derived(account.status === 'in');
+  let started = false;
+  $effect(() => {
+    if (signedIn && !started) {
+      started = true;
+      prepare().catch(() => {});
+    }
+  });
+
   const sidebar = $derived(settings.layout === 'sidebar');
   const collapsed = $derived(sidebar && settings.sidebarCollapsed);
   const left = $derived(settings.sidebarSide === 'left');
@@ -76,7 +91,7 @@
     restoreSession();
     watchKeys(window);
     initCloak();
-    prepare().catch(() => {});
+    checkSession();
     const t = setInterval(sleepIdleTabs, 60_000);
     if (isEmbedded()) document.documentElement.dataset.embedded = '';
     return () => clearInterval(t);
@@ -85,7 +100,10 @@
 
 <Background quiet={onSite} />
 
-<div class="desk">
+{#if !signedIn}
+  <Gate />
+{:else}
+<div class="desk" in:fade={{ duration: 420 }}>
   <div class="window" role="application">
     {#if !sidebar}<TopBar />{/if}
     <Toolbar />
@@ -101,6 +119,7 @@
       {/if}
 
       <main class="stage" class:site={onSite}>
+        <Announcement />
         <Viewport />
       </main>
 
@@ -110,6 +129,7 @@
     </div>
   </div>
 </div>
+{/if}
 
 <Menu />
 <Toasts />

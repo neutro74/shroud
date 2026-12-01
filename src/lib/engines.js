@@ -1,6 +1,7 @@
 // One interface over the two proxy engines. Each tab's iframe gets a handle with go() and decode().
 // Every path is relative to where Shroud is hosted, so it works from a CDN subfolder (StaticDelivr) as well as a root.
 import { settings, ui, toast } from './state.svelte.js';
+import { getKey } from './authkey.js';
 import { ASSETS, PREFIX, codec } from './assets.gen.js';
 
 export const ENGINES = {
@@ -42,12 +43,15 @@ export function cleanRelay(text) {
   }
 }
 
-export function wispUrl() {
+// The session token from signing in is the relay key; a key typed into Settings still works for the admin.
+export const relayKey = () => getKey() || settings.wispKey;
+
+export function wispUrl(key = relayKey()) {
   const url = cleanRelay(settings.wisp) || DEFAULT_WISP || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/wisp/`;
-  if (!settings.wispKey) return url;
+  if (!key) return url;
   // The key goes in the path: transports insist the relay URL ends with a slash, so no query string.
   const u = new URL(url);
-  u.pathname = u.pathname.replace(/\/?$/, '/') + encodeURIComponent(settings.wispKey) + '/';
+  u.pathname = u.pathname.replace(/\/?$/, '/') + encodeURIComponent(key) + '/';
   return u.href;
 }
 
@@ -155,7 +159,7 @@ export function transport() {
     const t = TRANSPORTS[await activeTransport()];
     const mod = await import(/* @vite-ignore */ asset(t.path));
     const Transport = mod.default ?? mod.LibcurlClient ?? mod.EpoxyTransport;
-    const tr = new Transport({ wisp: wispUrl(), key: settings.wispKey });
+    const tr = new Transport({ wisp: wispUrl(), key: relayKey() });
     if (!tr.ready && tr.init) await tr.init();
     if (settings.pageCache === false) return tr;
     const { withCache } = await import(/* @vite-ignore */ asset(ASSETS.cacheTransport));
@@ -219,7 +223,7 @@ async function scramjetController() {
 const UV_PREFIX = BASE.pathname + PREFIX.uv;
 const BAREMUX_ADAPTER = asset(ASSETS.baremuxAdapter);
 
-const adapterOptions = async () => ({ wisp: wispUrl(), key: settings.wispKey, transport: await activeTransport(), cache: settings.pageCache !== false });
+const adapterOptions = async () => ({ wisp: wispUrl(), key: relayKey(), transport: await activeTransport(), cache: settings.pageCache !== false });
 
 let bareMux;
 async function uvReady() {
@@ -303,8 +307,21 @@ export async function clearPageCache() {
 // The assistant (server/ai.mjs), always over the HTTPS relay so it works on networks that block WebSockets.
 // Resolves to a stream of JSON lines: {r} reasoning, {c} answer text, {u} token usage.
 let aiTransport;
+// Shroud's API over the HTTPS relay; signed out, it goes through the public sign-in door ('pub').
+const apiClients = new Map();
+export async function apiTransport() {
+  const key = getKey() || 'pub';
+  let c = apiClients.get(key);
+  if (!c) {
+    c = import(/* @vite-ignore */ asset(ASSETS.httpTransport)).then((m) => new m.default({ wisp: wispUrl(key), key }));
+    c.catch(() => apiClients.delete(key));
+    apiClients.set(key, c);
+  }
+  return c;
+}
+
 function relayClient() {
-  aiTransport ??= import(/* @vite-ignore */ asset(ASSETS.httpTransport)).then((m) => new m.default({ wisp: wispUrl(), key: settings.wispKey }));
+  aiTransport ??= import(/* @vite-ignore */ asset(ASSETS.httpTransport)).then((m) => new m.default({ wisp: wispUrl(), key: relayKey() }));
   aiTransport.catch(() => (aiTransport = null));
   return aiTransport;
 }

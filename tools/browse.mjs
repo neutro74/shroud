@@ -18,6 +18,16 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 900 
 const page = await context.newPage();
 page.on('console', (m) => process.env.QUIET !== '1' && console.log(`[console.${m.type()}]`, m.text().slice(0, 300)));
 page.on('pageerror', (e) => console.log('[pageerror]', process.env.V ? e.stack?.slice(0, 600) : e.message));
+// Signed in as a test admin unless NOAUTH=1: the account is made with the relay key (RELAY_KEY=testkey) once.
+if (!process.env.NOAUTH) {
+  const { api } = await import('./api-client.mjs');
+  process.env.BASE ??= BASE.replace(/\/$/, '');
+  const creds = { username: process.env.TEST_USER || 'tester', password: 'password1' };
+  let r = await api('pub', 'POST', '/auth/login', creds);
+  if (!r.session) r = await api('pub', 'POST', '/auth/signup', { token: process.env.TEST_TOKEN || 'testkey', ...creds });
+  if (!r.session) throw new Error('test sign-in failed: ' + JSON.stringify(r));
+  await context.addInitScript((k) => localStorage.getItem('shroud:auth') || localStorage.setItem('shroud:auth', k), r.session);
+}
 const mod = await import(resolve(process.argv[2]));
 try {
   await mod.default({ page, context, browser, BASE });

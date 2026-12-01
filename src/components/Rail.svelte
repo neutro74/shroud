@@ -5,6 +5,7 @@
   import { toggleCloak } from '../lib/cloak.svelte.js';
   import { railMenu } from '../lib/menus.js';
   import { Bookmark, History, Code, Ghost, Settings, Sparkles } from '@lucide/svelte';
+  import AccountButton from './AccountButton.svelte';
 
   const top = [
     { id: 'assistant', label: 'Assistant', keys: 'Alt+A', icon: Sparkles },
@@ -64,6 +65,7 @@
   >
     <Settings size={18} strokeWidth={1.7} />
   </button>
+  <AccountButton />
 </nav>
 
 <style>

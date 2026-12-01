@@ -1,4 +1,5 @@
 import { settings, ui, toast } from './state.svelte.js';
+import { isInternal } from './pages.js';
 import { activeTab } from './tabs.svelte.js';
 import { HOME, displayUrl } from './url.js';
 import { fileUrl } from './db.js';
@@ -159,7 +160,7 @@ export function initCloak() {
         const p = currentPreset();
         apply(c.title || p?.title || 'Google', c.icon || (p ? presetIcon(p.id) : LOGO));
       } else {
-        const title = tab && tab.url !== HOME ? tab.title?.trim() || displayUrl(tab.url) : '';
+        const title = tab && !isInternal(tab.url) ? tab.title?.trim() || displayUrl(tab.url) : '';
         const t = title && title !== 'Shroud' ? `${title} - Shroud` : 'Shroud';
         apply(t, LOGO);
       }

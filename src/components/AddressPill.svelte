@@ -1,4 +1,5 @@
 <script>
+  import { isInternal, pageOf } from '../lib/pages.js';
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { activeTab, activate, navigate, newTab, openPin, isBookmarked, toggleBookmark } from '../lib/tabs.svelte.js';
@@ -12,7 +13,8 @@
 
   // The address bar edits in place, with suggestions dropping down under it.
   const tab = $derived(activeTab());
-  const site = $derived(tab && tab.url !== HOME);
+  const site = $derived(tab && !isInternal(tab.url));
+  const shroudPage = $derived(tab && isInternal(tab.url) && tab.url !== HOME ? pageOf(tab.url) : null);
   const q0 = $derived(site ? searchQueryOf(tab.url) : null);
   const text = $derived(!site ? '' : q0 ? q0 : settings.fullUrl ? tab.url : displayUrl(tab.url));
   const host = $derived(site ? (text.match(/^(?:https?:\/\/)?[^/]+/)?.[0] ?? '') : '');
@@ -124,7 +126,9 @@
 <div class="bar" class:editing class:acts={site && !editing} oncontextmenu={(e) => !editing && addressMenu(e)} role="presentation">
   <div class="box">
     <span class="ico">
-      {#if editing || !site}
+      {#if shroudPage && !editing}
+        <shroudPage.icon size={14} strokeWidth={1.9} />
+      {:else if editing || !site}
         {#key settings.search.engine}<img class="eicon" src={engineIcon(settings.search.engine)} alt="" width="16" height="16" />{/key}
       {:else if q0}
         <Search size={14} strokeWidth={2} />
@@ -149,6 +153,8 @@
           {#key tab.url}
             <span class="text in">{#if q0}<span class="host">{q0}</span>{:else}<span class="host">{host}</span><span class="rest">{rest}</span>{/if}</span>
           {/key}
+        {:else if shroudPage}
+          {#key tab.url}<span class="text in"><span class="host">shroud://</span><span class="rest">{tab.url.slice(9)}</span></span>{/key}
         {:else}
           <span class="text placeholder">Search {searchEngines[settings.search.engine].name} or type a URL</span>
         {/if}

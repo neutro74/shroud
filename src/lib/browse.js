@@ -4,6 +4,7 @@ import { session, settings } from './state.svelte.js';
 import { activeTab, peekLive, navigate, newTab, activate, closeTab, isBookmarked, toggleBookmark } from './tabs.svelte.js';
 import { frames, frameAction } from './frames.js';
 import { HOME, resolveInput, displayUrl } from './url.js';
+import { isInternal } from './pages.js';
 
 export const TOOLS = [
   {
@@ -107,7 +108,7 @@ async function waitForPage(id, timeout = 25000) {
 
 function current() {
   const tab = activeTab();
-  if (!tab || tab.url === HOME) return { tab, doc: null };
+  if (!tab || isInternal(tab.url)) return { tab, doc: null };
   const f = frames.get(tab.id);
   let doc = null;
   try {
@@ -119,6 +120,7 @@ function current() {
 function where() {
   const tab = activeTab();
   if (!tab || tab.url === HOME) return 'Now on the new tab page.';
+  if (isInternal(tab.url)) return `Now on Shroud's ${tab.title} page.`;
   const l = peekLive(tab.id);
   if (l.error) return `The page did not load: ${l.error === 'blocked' ? 'the network blocked it' : l.error}`;
   return `Now on “${tab.title || displayUrl(tab.url)}” (${tab.url}).`;
@@ -319,7 +321,7 @@ export async function runTool(name, a = {}) {
       }
       case 'bookmark_page': {
         const t = activeTab();
-        if (!t || t.url === HOME) return 'The current tab has no page to bookmark.';
+        if (!t || isInternal(t.url)) return 'The current tab has no page to bookmark.';
         if (isBookmarked(t.url)) return 'That page is already bookmarked.';
         toggleBookmark(t);
         return `Bookmarked “${t.title || displayUrl(t.url)}”.`;

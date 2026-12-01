@@ -1,5 +1,6 @@
 import { session, settings, library, history, live, ui, uid, toast } from './state.svelte.js';
 import { HOME, resolveInput } from './url.js';
+import { isInternal, pageOf } from './pages.js';
 
 export const GROUP_COLORS = ['#5b8cff', '#9b87ff', '#36bfc6', '#45c07f', '#eba23a', '#ef6b6b', '#ef79a8', '#9b9b9b'];
 export const GROUP_COLOR_NAMES = { '#5b8cff': 'Blue', '#9b87ff': 'Violet', '#36bfc6': 'Teal', '#45c07f': 'Green', '#eba23a': 'Amber', '#ef6b6b': 'Red', '#ef79a8': 'Pink', '#9b9b9b': 'Grey' };
@@ -21,7 +22,7 @@ export function liveOf(id) {
 }
 
 export function newTab(input = HOME, opts = {}) {
-  const url = input === HOME ? HOME : resolveInput(input, settings.search.engine) ?? HOME;
+  const url = isInternal(input) ? input : resolveInput(input, settings.search.engine) ?? HOME;
   const active = activeTab();
   // Already on a blank tab: focus its search box rather than stacking another blank tab.
   if (url === HOME && active?.url === HOME && !opts.groupId && !opts.pinId && !opts.background) {
@@ -31,7 +32,7 @@ export function newTab(input = HOME, opts = {}) {
   const tab = {
     id: uid(),
     url,
-    title: url === HOME ? 'Home' : '',
+    title: pageOf(url)?.title ?? '',
     groupId: opts.groupId ?? (active && settings.tabs.position === 'after' && !opts.pinId ? active.groupId : null) ?? null,
     pinId: opts.pinId ?? null,
   };
@@ -39,8 +40,8 @@ export function newTab(input = HOME, opts = {}) {
   if (settings.tabs.position === 'after' && active && !opts.end) at = session.tabs.indexOf(active) + 1;
   session.tabs.splice(at, 0, tab);
   const l = liveOf(tab.id);
-  l.awake = url !== HOME;
-  if (url !== HOME) recordHistory(url, '');
+  l.awake = !isInternal(url);
+  if (!isInternal(url)) recordHistory(url, '');
   if (opts.background) return tab;
   activate(tab.id);
   return tab;
@@ -94,8 +95,8 @@ export function navigate(id, input) {
   if (!url) return;
   tab.url = url;
   // Until the new page names itself, the tab shows its address, as browsers do.
-  tab.title = url === HOME ? 'Home' : '';
-  if (url !== HOME) recordHistory(url, '');
+  tab.title = pageOf(url)?.title ?? '';
+  if (!isInternal(url)) recordHistory(url, '');
   const l = liveOf(id);
   l.awake = true;
   l.error = null;
@@ -118,7 +119,7 @@ export function reportPage(id, { url, title }) {
 
 // One entry per visit: a page seen again within a few minutes moves to the top instead of repeating.
 function recordHistory(url, title) {
-  if (!url || url === HOME || url.startsWith('about:')) return;
+  if (!url || isInternal(url) || url.startsWith('about:')) return;
   const items = history.items;
   const now = Date.now();
   const i = items.slice(0, 30).findIndex((h) => h.url === url && now - h.t < 5 * 60_000);
@@ -187,7 +188,7 @@ export function closeGroup(groupId) {
 
 export function pinFromTab(id) {
   const t = session.tabs.find((x) => x.id === id);
-  if (!t || t.url === HOME) return;
+  if (!t || isInternal(t.url)) return;
   const pin = { id: uid(), url: t.url, title: t.title || '' };
   library.pins.push(pin);
   t.pinId = pin.id;
@@ -211,7 +212,7 @@ export function isBookmarked(url) {
 }
 
 export function toggleBookmark(tab) {
-  if (!tab || tab.url === HOME) return;
+  if (!tab || isInternal(tab.url)) return;
   const i = library.bookmarks.findIndex((b) => b.url === tab.url);
   if (i !== -1) {
     library.bookmarks.splice(i, 1);
@@ -303,7 +304,7 @@ export function setGroupsCollapsed(collapsed) {
 export function bookmarkGroup(groupId) {
   let n = 0;
   for (const t of session.tabs) {
-    if (t.groupId !== groupId || t.url === HOME || isBookmarked(t.url)) continue;
+    if (t.groupId !== groupId || isInternal(t.url) || isBookmarked(t.url)) continue;
     library.bookmarks.unshift({ id: uid(), url: t.url, title: t.title || t.url, folder: null, t: Date.now() });
     n++;
   }

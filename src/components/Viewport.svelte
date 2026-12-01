@@ -1,4 +1,5 @@
 <script>
+  import { isInternal, pageOf } from '../lib/pages.js';
   import { fade } from 'svelte/transition';
   import { session, settings, live, ui } from '../lib/state.svelte.js';
   import { activeTab, peekLive, navigate } from '../lib/tabs.svelte.js';
@@ -7,20 +8,22 @@
   import { ENGINES, prepare } from '../lib/engines.js';
   import TabFrame from './TabFrame.svelte';
   import Home from './Home.svelte';
+  import InternalPage from './pages/InternalPage.svelte';
   import { TriangleAlert, RotateCw } from '@lucide/svelte';
 
   const tab = $derived(activeTab());
   const isHome = $derived(!tab || tab.url === HOME);
+  const page = $derived(tab && isInternal(tab.url) && tab.url !== HOME ? pageOf(tab.url) : null);
   const state = $derived(tab ? peekLive(tab.id) : null);
 
   // Tabs that hold a page; asleep tabs are dropped from the DOM until they are opened again.
-  const mounted = $derived(session.tabs.filter((t) => t.url !== HOME && live[t.id]?.awake));
+  const mounted = $derived(session.tabs.filter((t) => !isInternal(t.url) && live[t.id]?.awake));
 
   // Browser-style progress: creeps toward 90% while loading, then fills and fades out.
   let progress = $state(0);
   let showBar = $state(false);
   $effect(() => {
-    const loading = !!state?.loading && !isHome;
+    const loading = !!state?.loading && !isHome && !page;
     if (loading) {
       showBar = true;
       if (progress >= 1) progress = 0;
@@ -37,7 +40,7 @@
     return () => clearTimeout(t);
   });
 
-  const waiting = $derived(!isHome && tab && state && !state.painted && !state.error);
+  const waiting = $derived(!isHome && !page && tab && state && !state.painted && !state.error);
   const host = $derived(tab ? hostOf(tab.url).replace(/^www\./, '') : '');
 
   function retry(engine) {
@@ -56,6 +59,8 @@
     <div class="home-wrap" transition:fade={{ duration: 220 }}>
       <Home />
     </div>
+  {:else if page}
+    <InternalPage {page} />
   {/if}
 
   {#if waiting}
@@ -75,7 +80,7 @@
     <i style:transform="scaleX({progress})"></i>
   </div>
 
-  {#if state?.error && !isHome}
+  {#if state?.error && !isHome && !page}
     <div class="error" transition:fade={{ duration: 180 }}>
       <div class="card">
         <TriangleAlert size={22} strokeWidth={1.75} />

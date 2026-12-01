@@ -1,4 +1,5 @@
 // Right-click menus for every part of the interface.
+import { isInternal } from './pages.js';
 import { session, library, history, settings, ui, toast } from './state.svelte.js';
 import {
   closeTab, closeOthers, closeTabsBelow, closeAll, duplicate, pinFromTab, unpin, createGroup, ungroup, closeGroup,
@@ -24,7 +25,7 @@ import {
 } from '@lucide/svelte';
 
 const copy = (text, what = 'Link') => navigator.clipboard.writeText(text).then(() => toast(`${what} copied`, { icon: 'link' }));
-const isSite = (url) => url && url !== HOME;
+const isSite = (url) => url && !isInternal(url);
 
 function groupItems(tab) {
   const others = session.groups.filter((g) => g.id !== tab.groupId);

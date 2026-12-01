@@ -11,7 +11,7 @@ export default async (ctx) => {
   await page.goto(BASE);
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('shroud:settings') || '{}');
-    Object.assign(s, { wispKey: 'testkey', transport: 'auto' });
+    Object.assign(s, { transport: 'auto' });
     localStorage.setItem('shroud:settings', JSON.stringify(s));
   });
   await engines(ctx);

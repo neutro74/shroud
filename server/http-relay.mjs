@@ -5,7 +5,9 @@
 // It refuses the same destinations as the Wisp relay: private, loopback and tailnet addresses, low ports.
 // Bodies travel compressed: gzip, deflate or brotli from the site passes straight through for the page to
 // unpack, and uncompressed text is gzipped here, since the relay's own replies cannot be compressed.
-// The address shroud-ai:chat goes to the assistant (ai.mjs) instead of a site.
+// The address shroud-ai:chat goes to the assistant (ai.mjs) and shroud-api:/… to Shroud's API (api.mjs).
+// The key stream comes from the key in the request's path: a session token, the relay key, or 'pub' for
+// signing in, which reaches nothing but the sign-in API.
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -14,6 +16,9 @@ import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { Transform, Readable } from 'node:stream';
 import { aiChat } from './ai.mjs';
+import { handleApi } from './api.mjs';
+
+export const stats = (globalThis.shroudStats = { pages: 0, api: 0, ai: 0, sockets: 0, since: Date.now() });
 
 const MAX_BODY = 64 * 1024 * 1024;
 const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'proxy-connection', 'proxy-authorization', 'proxy-authenticate', 'host', 'content-length']);
@@ -108,8 +113,8 @@ function reply(res, cors, ks, info, body) {
   body.pipe(xor);
 }
 
-export function httpRelay({ key, origins }) {
-  return async function handle(req, res) {
+export function httpRelay({ origins }) {
+  return async function handle(req, res, auth, key) {
     const origin = req.headers.origin;
     if (origins.length && origin && !origins.includes(origin)) {
       res.writeHead(403);
@@ -146,8 +151,18 @@ export function httpRelay({ key, origins }) {
       return fail(e.status || 400, 'bad request');
     }
 
+    if (String(meta.u).startsWith('shroud-api:')) {
+      stats.api++;
+      const ctrl = new AbortController();
+      res.on('close', () => ctrl.abort());
+      const ip = (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+      const out = await handleApi({ auth, method: String(meta.m || 'GET').toUpperCase(), address: String(meta.u), raw: body, headers: meta.h || [], ip, signal: ctrl.signal });
+      return reply(res, cors, ks, { s: out.status, t: '', h: [['content-type', 'application/json']] }, Readable.from([JSON.stringify(out.json)]));
+    }
+    if (auth.kind !== 'user' && auth.kind !== 'relay' && auth.kind !== 'open') return reply(res, cors, ks, { s: 401, t: '', h: [['content-type', 'text/plain']] }, Readable.from(['Sign in first.']));
+
     if (String(meta.u).startsWith('shroud-ai:')) {
-      if (!key) return fail(403, 'The assistant needs a relay key.');
+      stats.ai++;
       const ctrl = new AbortController();
       res.on('close', () => ctrl.abort());
       const out = await aiChat(body, ctrl.signal);
@@ -155,6 +170,7 @@ export function httpRelay({ key, origins }) {
       return reply(res, cors, ks, { s: 200, t: 'OK', h: [['content-type', 'application/x-ndjson']] }, out.stream);
     }
 
+    stats.pages++;
     let target;
     try {
       target = new URL(meta.u);

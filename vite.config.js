@@ -5,7 +5,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 export default defineConfig({
   base: './',
   plugins: [svelte()],
-  build: {
+  build: { minify: process.env.NOMIN ? false : undefined, sourcemap: !!process.env.NOMIN,
     outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',

@@ -1,4 +1,5 @@
 <script>
+  import { isInternal, pageOf } from '../lib/pages.js';
   import { tip } from '../lib/tooltip.js';
   import { activeTab, peekLive } from '../lib/tabs.svelte.js';
   import { frameAction } from '../lib/frames.js';
@@ -6,7 +7,7 @@
   import { ArrowLeft, ArrowRight, RotateCw, X } from '@lucide/svelte';
 
   const tab = $derived(activeTab());
-  const site = $derived(tab && tab.url !== HOME);
+  const site = $derived(tab && !isInternal(tab.url));
   const loading = $derived(tab ? peekLive(tab.id).loading : false);
   let spin = $state(0);
 </script>

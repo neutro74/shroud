@@ -1,16 +1,21 @@
 [Unit]
-Description=Shroud Wisp relay
+Description=Shroud relay and accounts
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 User=shroud
-ExecStart=/usr/bin/node /opt/shroud/server/index.mjs
+# Node 22 for its built-in SQLite, installed beside the system Node (tools/deploy-pi.sh).
+ExecStart=/opt/shroud-node/bin/node --disable-warning=ExperimentalWarning /opt/shroud/server/index.mjs
 Environment=PORT=8790 HOST=127.0.0.1 TRUST_PROXY=1 STATIC=0 NODE_ENV=production
 Environment=ORIGINS=https://cdn.staticdelivr.com
-# RELAY_KEY=... lives here, readable by root only
+# Where providers send people back after linking an account.
+Environment=PUBLIC_URL=https://homelab.tail40e4e3.ts.net
+# RELAY_KEY, DEEPSEEK_API_KEY and optional <PROVIDER>_CLIENT_ID/_SECRET live here, readable by root only
 EnvironmentFile=-/etc/shroud.env
 StateDirectory=shroud
+StateDirectoryMode=0700
+UMask=0077
 WorkingDirectory=/var/lib/shroud
 Restart=always
 RestartSec=3

@@ -6,6 +6,7 @@
   import { activate, closeTab, newTab, openPin } from '../lib/tabs.svelte.js';
   import { tabMenu, groupMenu, pinMenu, tabsAreaMenu } from '../lib/menus.js';
   import { HOME, hostOf } from '../lib/url.js';
+  import { isInternal, pageOf } from '../lib/pages.js';
   import Favicon from './ui/Favicon.svelte';
   import { Plus, Sparkle } from '@lucide/svelte';
 
@@ -39,8 +40,9 @@
     <span class="ic" data-icon>
       {#if live[t.id]?.loading}
         <span class="spin"></span>
-      {:else if t.url === HOME}
-        <Sparkle size={14} strokeWidth={1.8} />
+      {:else if isInternal(t.url)}
+        {@const P = pageOf(t.url).icon}
+        <P size={14} strokeWidth={1.8} />
       {:else}
         <Favicon url={t.url} size={16} />
       {/if}

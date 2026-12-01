@@ -17,7 +17,7 @@ const TLDISH = /^[^\s/?#]+\.[a-z]{2,}(:\d+)?([/?#].*)?$/i;
 export function resolveInput(input, engine = 'google') {
   const text = input.trim();
   if (!text) return null;
-  if (text === HOME) return HOME;
+  if (/^shroud:\/\/[a-z]+(\/[^\s]*)?$/i.test(text)) return text.toLowerCase().startsWith('shroud://') ? 'shroud://' + text.slice(9) : text;
   if (/^https?:\/\//i.test(text)) {
     try {
       return new URL(text).href;
@@ -42,6 +42,7 @@ export function hostOf(url) {
 
 export function displayUrl(url) {
   if (!url || url === HOME) return '';
+  if (url.startsWith('shroud://')) return url;
   try {
     const u = new URL(url);
     const path = u.pathname === '/' ? '' : u.pathname;

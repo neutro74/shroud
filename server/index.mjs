@@ -1,13 +1,15 @@
 // Shroud's Node side, for two jobs:
-//  - the Wisp relay the page sends traffic through (/wisp/), which is all a deployed Shroud needs from a server;
+//  - the Wisp relay the page sends traffic through (/wisp/), plus accounts and Shroud's API behind it;
 //  - a local static host for development and tests, with BASE_PATH to mimic a CDN subfolder.
 import http from 'node:http';
 import { createReadStream, statSync, existsSync } from 'node:fs';
 import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { timingSafeEqual } from 'node:crypto';
 import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
-import { httpRelay } from './http-relay.mjs';
+import { httpRelay, stats } from './http-relay.mjs';
+import { resolveKey, mediaInfo } from './accounts.mjs';
+import { linkReturn } from './link.mjs';
+import { MEDIA_DIR } from './store.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8790);
@@ -64,26 +66,39 @@ function sendFile(req, res, file) {
   return true;
 }
 
-// The key arrives as /wisp/<key>/ (or ?k= from older pages).
-function keyOk(url, pathKey) {
-  if (!RELAY_KEY) return true;
-  const got = Buffer.from(pathKey ?? url.searchParams.get('k') ?? '');
-  const want = Buffer.from(RELAY_KEY);
-  return got.length === want.length && timingSafeEqual(got, want);
-}
+// The key arrives as /wisp/<key>/: a session token, the relay key, or 'pub' (sign-in only).
+const keyOf = (url, pathKey) => (pathKey ? decodeURIComponent(pathKey) : url.searchParams.get('k') || '');
 
-const relayOverHttp = httpRelay({ key: RELAY_KEY, origins: ORIGINS });
+const relayOverHttp = httpRelay({ origins: ORIGINS });
+
+const corsFor = (req) => ({ 'access-control-allow-origin': req.headers.origin || '*', vary: 'Origin' });
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const h = /^\/wisp\/(?:([^/]+)\/)?h$/.exec(url.pathname);
   if (h) {
-    if (!keyOk(url, h[1] ? decodeURIComponent(h[1]) : '')) {
-      res.writeHead(401, { 'access-control-allow-origin': req.headers.origin || '*' });
+    const key = keyOf(url, h[1]);
+    const auth = resolveKey(key);
+    if (!auth) {
+      res.writeHead(401, corsFor(req));
       return res.end();
     }
-    return relayOverHttp(req, res);
+    return relayOverHttp(req, res, auth, key);
   }
+  // Uploaded images (avatars, banners): public to anyone holding the unguessable address.
+  const media = /^\/wisp\/media\/([a-f0-9]{32})$/.exec(url.pathname);
+  if (media && (req.method === 'GET' || req.method === 'HEAD')) {
+    const info = mediaInfo(media[1]);
+    if (!info) {
+      res.writeHead(404, corsFor(req));
+      return res.end();
+    }
+    res.writeHead(200, { ...corsFor(req), 'content-type': info.type, 'content-length': info.size, 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' });
+    if (req.method === 'HEAD') return res.end();
+    return createReadStream(join(MEDIA_DIR, info.id)).pipe(res);
+  }
+  const link = /^\/wisp\/link\/([a-z]+)\/return$/.exec(url.pathname);
+  if (link && req.method === 'GET') return void linkReturn(link[1], url, res);
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ ok: true, relay: '/wisp/', key: !!RELAY_KEY }));
@@ -105,12 +120,14 @@ server.on('upgrade', (req, socket, head) => {
   const m = /^\/wisp\/(?:([^/]+)\/)?$/.exec(url.pathname);
   if (!m) return socket.destroy();
   if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return socket.destroy();
-  if (!keyOk(url, m[1] && decodeURIComponent(m[1]))) {
+  const auth = resolveKey(keyOf(url, m[1]));
+  if (!auth || auth.kind === 'public') {
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
     return;
   }
   // wisp-js picks its protocol from a trailing slash, so the key has to go.
   req.url = '/wisp/';
+  stats.sockets++;
   wisp.routeRequest(req, socket, head);
 });
 

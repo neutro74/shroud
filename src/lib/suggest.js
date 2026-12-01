@@ -1,4 +1,5 @@
 import { settings, session, library, history } from './state.svelte.js';
+import { isInternal } from './pages.js';
 import { resolveInput, searchEngines, hostOf, HOME } from './url.js';
 import { relayFetch } from './engines.js';
 
@@ -40,11 +41,11 @@ export function localResults(q) {
     out.push({ kind, ...item });
   };
   if (!q.trim()) {
-    for (const t of session.tabs.filter((t) => t.url !== HOME && t.id !== session.activeId).slice(0, 4)) add('tab', t);
+    for (const t of session.tabs.filter((t) => !isInternal(t.url) && t.id !== session.activeId).slice(0, 4)) add('tab', t);
     for (const h of history.items.slice(0, 5)) add('history', h);
     return out;
   }
-  for (const t of session.tabs) if (t.url !== HOME && match(q, t.title, t.url)) add('tab', t);
+  for (const t of session.tabs) if (!isInternal(t.url) && match(q, t.title, t.url)) add('tab', t);
   for (const p of library.pins) if (match(q, p.title, p.url)) add('pin', p);
   for (const b of library.bookmarks) if (match(q, b.title, b.url)) add('bookmark', b);
   let n = 0;

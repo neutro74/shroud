@@ -5,13 +5,14 @@
   import { tabMenu } from '../lib/menus.js';
   import { dragStart, dragEnd, overTab, finish, drop } from '../lib/dnd.svelte.js';
   import { HOME } from '../lib/url.js';
+  import { isInternal, pageOf } from '../lib/pages.js';
   import Favicon from './ui/Favicon.svelte';
   import { X, Sparkle } from '@lucide/svelte';
 
   let { tab, horizontal = false } = $props();
   const active = $derived(session.activeId === tab.id);
   const l = $derived(peekLive(tab.id));
-  const asleep = $derived(!l.awake && tab.url !== HOME);
+  const asleep = $derived(!l.awake && !isInternal(tab.url));
   const title = $derived(tab.title || (tab.url === HOME ? 'Home' : tab.url.replace(/^https?:\/\/(www\.)?/, '')));
 
   function onAux(e) {
@@ -49,8 +50,9 @@
   <span class="icon" data-icon>
     {#if l.loading}
       <span class="spin"></span>
-    {:else if tab.url === HOME}
-      <Sparkle size={14} strokeWidth={1.8} />
+    {:else if isInternal(tab.url)}
+      {@const P = pageOf(tab.url).icon}
+      <P size={14} strokeWidth={1.8} />
     {:else}
       <Favicon url={tab.url} size={16} />
     {/if}
