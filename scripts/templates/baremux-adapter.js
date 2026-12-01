@@ -2,6 +2,7 @@
 const MODULES = {
   epoxy: new URL('../{{epoxy}}', import.meta.url).href,
   libcurl: new URL('../{{libcurl}}', import.meta.url).href,
+  https: new URL('../{{httpTransport}}', import.meta.url).href,
 };
 
 function toRaw(headers) {
@@ -33,7 +34,7 @@ export default class AdaptedTransport {
   async init() {
     const mod = await import(MODULES[this.opts.transport] ?? MODULES.libcurl);
     const T = mod.default;
-    this.inner = new T({ wisp: this.opts.wisp });
+    this.inner = new T({ wisp: this.opts.wisp, key: this.opts.key });
     await this.inner.init();
     this.ready = true;
   }

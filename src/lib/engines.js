@@ -15,6 +15,8 @@ export const asset = (path) => new URL(path, BASE).href;
 export const TRANSPORTS = {
   libcurl: { name: 'libcurl', path: ASSETS.libcurl },
   epoxy: { name: 'Epoxy', path: ASSETS.epoxy },
+  // Plain HTTPS requests instead of a WebSocket, for networks whose filters stall WebSockets.
+  https: { name: 'HTTPS', path: ASSETS.httpTransport },
 };
 
 // Built in with VITE_WISP, so a CDN copy knows its relay; the setting overrides it.
@@ -47,6 +49,44 @@ export function wispUrl() {
   const u = new URL(url);
   u.pathname = u.pathname.replace(/\/?$/, '/') + encodeURIComponent(settings.wispKey) + '/';
   return u.href;
+}
+
+// Auto uses libcurl when the relay's WebSocket answers and HTTPS when the network stalls it.
+// Checked once per tab session, since a laptop moves between networks.
+let autoPick;
+export function probeWebSocket(timeout = 4500) {
+  return new Promise((resolve) => {
+    let ws;
+    const done = (ok) => {
+      clearTimeout(t);
+      try {
+        ws?.close();
+      } catch {}
+      resolve(ok);
+    };
+    const t = setTimeout(() => done(false), timeout);
+    try {
+      ws = new WebSocket(wispUrl());
+    } catch {
+      return done(false);
+    }
+    ws.binaryType = 'arraybuffer';
+    ws.onmessage = () => done(true);
+    ws.onerror = () => done(false);
+  });
+}
+export function activeTransport() {
+  if (settings.transport !== 'auto') return Promise.resolve(TRANSPORTS[settings.transport] ? settings.transport : 'libcurl');
+  autoPick ??= (async () => {
+    const memo = 'shroud:auto-transport:' + wispUrl();
+    const saved = sessionStorage.getItem(memo);
+    if (saved && TRANSPORTS[saved]) return saved;
+    const pick = (await probeWebSocket()) ? 'libcurl' : 'https';
+    sessionStorage.setItem(memo, pick);
+    if (pick === 'https') toast('This network blocks WebSockets, so Shroud is using its HTTPS relay', { icon: 'engine', duration: 5000 });
+    return pick;
+  })();
+  return autoPick;
 }
 
 const scripts = new Map();
@@ -84,10 +124,10 @@ export function serviceWorker() {
 let transportPromise;
 export function transport() {
   transportPromise ??= (async () => {
-    const t = TRANSPORTS[settings.transport] ?? TRANSPORTS.libcurl;
+    const t = TRANSPORTS[await activeTransport()];
     const mod = await import(/* @vite-ignore */ asset(t.path));
     const Transport = mod.default ?? mod.LibcurlClient ?? mod.EpoxyTransport;
-    const tr = new Transport({ wisp: wispUrl() });
+    const tr = new Transport({ wisp: wispUrl(), key: settings.wispKey });
     if (!tr.ready && tr.init) await tr.init();
     return tr;
   })();
@@ -148,13 +188,15 @@ async function scramjetController() {
 const UV_PREFIX = BASE.pathname + PREFIX.uv;
 const BAREMUX_ADAPTER = asset(ASSETS.baremuxAdapter);
 
+const adapterOptions = async () => ({ wisp: wispUrl(), key: settings.wispKey, transport: await activeTransport() });
+
 let bareMux;
 async function uvReady() {
   bareMux ??= (async () => {
     await serviceWorker();
     const { BareMuxConnection } = await import(/* @vite-ignore */ asset(ASSETS.baremux));
     const conn = new BareMuxConnection(asset(ASSETS.baremuxWorker));
-    await conn.setTransport(BAREMUX_ADAPTER, [{ wisp: wispUrl(), transport: settings.transport }]);
+    await conn.setTransport(BAREMUX_ADAPTER, [await adapterOptions()]);
     return conn;
   })();
   bareMux.catch(() => (bareMux = null));
@@ -180,13 +222,14 @@ export async function prepare(engine = settings.engine) {
 // Relay or transport changed: rebuild the shared transport and hand it to both engines.
 export async function setTransport() {
   transportPromise = null;
+  autoPick = null;
   if (scramjet) {
     const c = await scramjet;
     c.setTransport(await transport());
   }
   if (bareMux) {
     const conn = await bareMux;
-    await conn.setTransport(BAREMUX_ADAPTER, [{ wisp: wispUrl(), transport: settings.transport }]);
+    await conn.setTransport(BAREMUX_ADAPTER, [await adapterOptions()]);
   }
 }
 

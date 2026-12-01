@@ -2,7 +2,7 @@
 const PREFIX = 'shroud:';
 
 export const DEFAULT_SETTINGS = {
-  v: 5,
+  v: 6,
   theme: 'dark',
   accent: 'mono',
   layout: 'sidebar',
@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS = {
   font: 'geist',
   background: { kind: 'constellation', intensity: 1, customId: null, customType: null, fit: 'cover', dim: 0.25, blur: 0 },
   engine: 'scramjet',
-  transport: 'libcurl',
+  transport: 'auto',
   wisp: '',
   wispKey: '',
   search: { engine: 'google', suggestions: true },
@@ -104,6 +104,11 @@ if (settings.v < 5) {
   settings.theme = ['paper', 'frost', 'light'].includes(settings.theme) ? 'light' : settings.theme === 'system' ? 'system' : 'dark';
   settings.accent = 'mono';
   settings.v = 5;
+}
+// v6: Auto transport, which falls back to HTTPS on networks that stall WebSockets.
+if (settings.v < 6) {
+  if (settings.transport === 'libcurl') settings.transport = 'auto';
+  settings.v = 6;
 }
 export const session = $state(load('session', { tabs: [], activeId: null, groups: [] }));
 export const library = $state(load('library', { pins: [], bookmarks: [] }));

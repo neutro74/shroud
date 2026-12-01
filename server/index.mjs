@@ -7,6 +7,7 @@ import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
+import { httpRelay } from './http-relay.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8790);
@@ -71,8 +72,18 @@ function keyOk(url, pathKey) {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
+const relayOverHttp = httpRelay({ key: RELAY_KEY, origins: ORIGINS });
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  const h = /^\/wisp\/(?:([^/]+)\/)?h$/.exec(url.pathname);
+  if (h) {
+    if (!keyOk(url, h[1] ? decodeURIComponent(h[1]) : '')) {
+      res.writeHead(401, { 'access-control-allow-origin': req.headers.origin || '*' });
+      return res.end();
+    }
+    return relayOverHttp(req, res);
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ ok: true, relay: '/wisp/', key: !!RELAY_KEY }));

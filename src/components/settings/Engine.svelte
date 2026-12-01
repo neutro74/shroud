@@ -1,6 +1,6 @@
 <script>
   import { settings, ui, toast } from '../../lib/state.svelte.js';
-  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData, cleanRelay } from '../../lib/engines.js';
+  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData, cleanRelay, probeWebSocket, activeTransport } from '../../lib/engines.js';
   import Group from '../ui/Group.svelte';
   import Row from '../ui/Row.svelte';
   import Segmented from '../ui/Segmented.svelte';
@@ -10,26 +10,28 @@
   let relayError = $state('');
   let testing = $state(false);
 
+  // Checks both ways of reaching the relay: the WebSocket the fast transports use, and plain HTTPS.
   async function test() {
     testing = true;
     ping = null;
-    const started = performance.now();
-    try {
-      await new Promise((resolve, reject) => {
-        const ws = new WebSocket(wispUrl());
-        ws.binaryType = 'arraybuffer';
-        const t = setTimeout(() => (ws.close(), reject(new Error('did not answer. This network may be blocking it.'))), 6000);
-        ws.onmessage = () => {
-          clearTimeout(t);
-          ws.close();
-          resolve();
-        };
-        ws.onerror = () => (clearTimeout(t), reject(new Error('could not connect')));
-      });
-      ping = `Relay answered in ${Math.round(performance.now() - started)} ms`;
-    } catch (e) {
-      ping = `Relay ${e.message}`;
-    }
+    const timed = async (fn) => {
+      const t0 = performance.now();
+      const ok = await fn();
+      return ok ? `${Math.round(performance.now() - t0)} ms` : null;
+    };
+    const http = new URL('h', wispUrl().replace(/^ws/, 'http'));
+    const [ws, plain] = await Promise.all([
+      timed(() => probeWebSocket(6000)),
+      timed(() =>
+        fetch(http, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(6000) })
+          .then((r) => r.status === 204)
+          .catch(() => false),
+      ),
+    ]);
+    if (ws && plain) ping = `Relay answered: WebSocket in ${ws}, HTTPS in ${plain}`;
+    else if (plain) ping = `This network blocks the WebSocket; HTTPS works (${plain}). Use Auto or HTTPS.`;
+    else if (ws) ping = `Relay answered in ${ws}`;
+    else ping = 'The relay did not answer. Check the address and key, or this network may block it.';
     testing = false;
   }
 
@@ -37,7 +39,8 @@
     settings.transport = v;
     try {
       await setTransport();
-      toast(`Transport: ${TRANSPORTS[v].name}`, { icon: 'engine' });
+      const used = await activeTransport();
+      toast(v === 'auto' ? `Transport: Auto (${TRANSPORTS[used].name})` : `Transport: ${TRANSPORTS[v].name}`, { icon: 'engine' });
     } catch (e) {
       toast(`Transport failed: ${e.message}`, { icon: 'alert' });
     }
@@ -65,8 +68,8 @@
 </Group>
 
 <Group title="Connection">
-  <Row label="Transport" desc="How pages reach the web; both encrypt end to end.">
-    <Segmented value={settings.transport} options={Object.entries(TRANSPORTS).map(([value, t]) => ({ value, label: t.name }))} onchange={changeTransport} />
+  <Row label="Transport" desc="How pages reach the relay. Auto uses HTTPS when a network blocks WebSockets." stack>
+    <Segmented value={settings.transport} options={[{ value: 'auto', label: 'Auto' }, ...Object.entries(TRANSPORTS).map(([value, t]) => ({ value, label: t.name }))]} onchange={changeTransport} />
   </Row>
   <Row label="Relay" desc="The Wisp server traffic goes through. Empty uses the built-in one." stack>
     <input
