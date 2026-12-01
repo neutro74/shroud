@@ -68,7 +68,7 @@
     <Segmented value={settings.transport} options={Object.entries(TRANSPORTS).map(([value, t]) => ({ value, label: t.name }))} onchange={changeTransport} />
   </Row>
   <Row label="Relay" desc="The Wisp server traffic goes through. Empty uses the built-in one." stack>
-    <input class="field mono" placeholder={wispUrl().split('?')[0]} bind:value={settings.wisp} onchange={() => setTransport()} spellcheck="false" />
+    <input class="field mono" placeholder={settings.wisp || 'Built-in relay'} bind:value={settings.wisp} onchange={() => setTransport()} spellcheck="false" />
   </Row>
   <Row label="Relay key" desc="Only if the relay asks for one." stack>
     <input class="field mono" type="password" bind:value={settings.wispKey} onchange={() => setTransport()} spellcheck="false" autocomplete="off" />

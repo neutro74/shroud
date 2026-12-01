@@ -46,8 +46,9 @@ const xor = {
 export function wispUrl() {
   const url = settings.wisp || DEFAULT_WISP || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/wisp/`;
   if (!settings.wispKey) return url;
+  // The key goes in the path: transports insist the relay URL ends with a slash, so no query string.
   const u = new URL(url);
-  u.searchParams.set('k', settings.wispKey);
+  u.pathname = u.pathname.replace(/\/?$/, '/') + encodeURIComponent(settings.wispKey) + '/';
   return u.href;
 }
 

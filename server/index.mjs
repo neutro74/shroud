@@ -63,9 +63,10 @@ function sendFile(req, res, file) {
   return true;
 }
 
-function keyOk(url) {
+// The key arrives as /wisp/<key>/ (or ?k= from older pages).
+function keyOk(url, pathKey) {
   if (!RELAY_KEY) return true;
-  const got = Buffer.from(url.searchParams.get('k') || '');
+  const got = Buffer.from(pathKey ?? url.searchParams.get('k') ?? '');
   const want = Buffer.from(RELAY_KEY);
   return got.length === want.length && timingSafeEqual(got, want);
 }
@@ -90,14 +91,15 @@ const server = http.createServer((req, res) => {
 
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://x');
-  if (url.pathname !== '/wisp/') return socket.destroy();
+  const m = /^\/wisp\/(?:([^/]+)\/)?$/.exec(url.pathname);
+  if (!m) return socket.destroy();
   if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return socket.destroy();
-  if (!keyOk(url)) {
+  if (!keyOk(url, m[1] && decodeURIComponent(m[1]))) {
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
     return;
   }
-  // wisp-js picks its protocol from a trailing slash, so the key query has to go.
-  req.url = url.pathname;
+  // wisp-js picks its protocol from a trailing slash, so the key has to go.
+  req.url = '/wisp/';
   wisp.routeRequest(req, socket, head);
 });
 
