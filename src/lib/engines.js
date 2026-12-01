@@ -12,8 +12,8 @@ export const BASE = new URL('./', document.baseURI);
 export const asset = (path) => new URL(path, BASE).href;
 
 export const TRANSPORTS = {
-  libcurl: { name: 'libcurl', path: 'vendor/libcurl/index.mjs' },
-  epoxy: { name: 'Epoxy', path: 'vendor/epoxy/index.mjs' },
+  libcurl: { name: 'libcurl', path: 'vendor/libcurl/index.esm.js' },
+  epoxy: { name: 'Epoxy', path: 'vendor/epoxy/index.esm.js' },
 };
 
 // Built in with VITE_WISP, so a CDN copy knows its relay; the setting overrides it.
@@ -147,13 +147,13 @@ async function scramjetController() {
 }
 
 const UV_PREFIX = BASE.pathname + '~/uv/';
-const BAREMUX_ADAPTER = asset('transport/baremux-adapter.mjs');
+const BAREMUX_ADAPTER = asset('transport/baremux-adapter.js');
 
 let bareMux;
 async function uvReady() {
   bareMux ??= (async () => {
     await serviceWorker();
-    const { BareMuxConnection } = await import(/* @vite-ignore */ asset('vendor/baremux/index.mjs'));
+    const { BareMuxConnection } = await import(/* @vite-ignore */ asset('vendor/baremux/index.esm.js'));
     const conn = new BareMuxConnection(asset('vendor/baremux/worker.js'));
     await conn.setTransport(BAREMUX_ADAPTER, [{ wisp: wispUrl(), transport: settings.transport }]);
     return conn;

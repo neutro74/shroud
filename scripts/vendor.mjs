@@ -11,9 +11,10 @@ const files = {
   scramjet: ['@mercuryworkshop/scramjet/dist', ['scramjet.js', 'scramjet.wasm']],
   controller: ['@mercuryworkshop/scramjet-controller/dist', ['controller.api.js', 'controller.inject.js', 'controller.sw.js']],
   uv: ['@titaniumnetwork-dev/ultraviolet/dist', ['uv.bundle.js', 'uv.client.js', 'uv.handler.js', 'uv.sw.js']],
-  baremux: ['@mercuryworkshop/bare-mux/dist', ['index.js', 'index.mjs', 'worker.js']],
-  epoxy: ['@mercuryworkshop/epoxy-transport/dist', ['index.mjs', 'index.js']],
-  libcurl: ['@mercuryworkshop/libcurl-transport/dist', ['index.mjs', 'index.js']],
+  // The ES module builds are published as .esm.js: StaticDelivr refuses to serve .mjs files.
+  baremux: ['@mercuryworkshop/bare-mux/dist', ['index.js', ['index.mjs', 'index.esm.js'], 'worker.js']],
+  epoxy: ['@mercuryworkshop/epoxy-transport/dist', [['index.mjs', 'index.esm.js']]],
+  libcurl: ['@mercuryworkshop/libcurl-transport/dist', [['index.mjs', 'index.esm.js']]],
 };
 
 // Chrome DevTools frontend (from Chii) and the in-page protocol engine it talks to.
@@ -26,10 +27,11 @@ for (const [name, dir] of Object.entries(trees)) {
 }
 for (const [name, [dir, list]] of Object.entries(files)) {
   mkdirSync(join(out, name), { recursive: true });
-  for (const f of list) {
+  for (const entry of list) {
+    const [f, as] = Array.isArray(entry) ? entry : [entry, entry];
     const src = join(nm, dir, f);
     if (!existsSync(src)) throw new Error(`missing ${src}`);
-    cpSync(src, join(out, name, f));
+    cpSync(src, join(out, name, as));
   }
 }
 console.log('vendor: copied engine files to public/vendor');
