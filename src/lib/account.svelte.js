@@ -146,11 +146,17 @@ async function afterSignIn(fresh = false) {
 /* ---------- images ---------- */
 
 // Avatars and banners are scaled and re-encoded here (GIFs stay as they are, to keep animation).
-export async function uploadImage(file, { width, height }) {
+// fit: keep the whole picture, shrunk to fit inside width × height (chat images); otherwise crop to fill it.
+export async function uploadImage(file, { width, height, fit = false }) {
   if (!file?.type?.startsWith('image/')) throw new Error('Choose an image.');
   let blob = file;
   if (file.type !== 'image/gif') {
     const bmp = await createImageBitmap(file);
+    if (fit) {
+      const k = Math.min(1, width / bmp.width, height / bmp.height);
+      width = Math.round(bmp.width * k);
+      height = Math.round(bmp.height * k);
+    }
     const scale = Math.max(width / bmp.width, height / bmp.height);
     const w = Math.round(bmp.width * scale);
     const h = Math.round(bmp.height * scale);

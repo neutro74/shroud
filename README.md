@@ -33,21 +33,43 @@ cdn.staticdelivr.com/gh/<user>/shroud/<tag>/   index.html, sw.js, vendor/ (engin
 ### Publishing the app
 
 ```
-node tools/deploy-cdn.mjs --repo USER/shroud --wisp wss://RELAY/wisp/ --tag v2
+sh tools/release.sh v0.17
 ```
 
-This builds with the relay address baked in, copies the build into `build/cdn` (its own git repo, branch `cdn`), commits
-and tags it, and prints the push commands and the link. Nothing is pushed for you. Use a new tag per release: StaticDelivr
-caches branch names for days, tags are immutable. The relay key is not baked in; each visitor enters it once in
-Settings > Engine > Relay key.
+This builds with the relay address baked in (`tools/deploy-cdn.mjs`), pushes it to the `cdn` branch with a new tag
+(StaticDelivr caches branches for days; tags are immutable), waits until the CDN serves it, and writes the version to
+`/var/lib/shroud/data/latest.json` on the Pi, served at `/wisp/latest`.
+
+**The permanent link** is `https://cdn.staticdelivr.com/gh/<user>/shroud/go/index.html`: a launcher page
+(`launcher/index.html`, published once with `tools/publish-launcher.sh`) that asks `/wisp/latest` for the newest
+version and opens it, or the last version it saw if the Pi doesn't answer. Copies of Shroud that are already open check
+the same address and offer to update (`src/lib/updates.js`).
 
 All paths are relative and the build is one script file, so it works from any subfolder.
 
-### The relay on the Pi
+### The server on the Pi
 
 ```
 tools/deploy-pi.sh     # installs server/ to /opt/shroud and restarts shroud.service
 ```
+
+The server is the relay plus Shroud's accounts and chat. It runs on its own Node 22 in `/opt/shroud-node` (for the
+built-in SQLite), installed by the script beside the system Node. Data lives in `/var/lib/shroud/data` (`shroud.db`
+and uploaded images in `media/`), readable by the service user only.
+
+- **Accounts** (`server/accounts.mjs`): everything in Shroud needs one. Admins make access tokens in the Admin page; the
+  relay key works as a token too and makes an admin, which is how the first account is made. A signed-in session token
+  is the relay key from then on. Passwords are scrypt hashes; sessions are stored as SHA-256 hashes.
+- **API** (`server/api.mjs`): pages call it through the HTTPS relay as `shroud-api:/<path>`, scrambled like any page.
+  Signed out, pages use the key `pub`, which reaches only sign-in and sign-up.
+- **Linked accounts** (`server/link.mjs`): Steam is verified with Steam's own sign-in and needs no setup. GitHub, Reddit,
+  YouTube (Google), Discord and Twitch are verified once `<NAME>_CLIENT_ID` and `<NAME>_CLIENT_SECRET` (`GOOGLE_` for
+  YouTube) are in `/etc/shroud.env`, with the redirect address `PUBLIC_URL/wisp/link/<name>/return`; until then, and for
+  the other sites, people add them by hand and they show as unverified.
+- **Chat** (`server/chat.mjs`, `server/live.mjs`): one community with text, announcement, forum and voice channels, and
+  direct messages. Live events go over a WebSocket at `/wisp/<session>/live`, or by long-polling through the HTTPS relay
+  where WebSockets stall. Voice is Opus (WebCodecs) passed through the Pi to the others in the room, over the same two
+  paths.
 
 - `deploy/shroud.service`: user `shroud`, `127.0.0.1:8790`, `STATIC=0` (relay only), `ORIGINS=https://cdn.staticdelivr.com`,
   `MemoryMax=512M`. Keys live in `/etc/shroud.env` (`RELAY_KEY=...`, `DEEPSEEK_API_KEY=...`, root only).
@@ -64,7 +86,9 @@ tools/deploy-pi.sh     # installs server/ to /opt/shroud and restarts shroud.ser
 | Variable | Meaning |
 | --- | --- |
 | `PORT`, `HOST` | Listen address (default `127.0.0.1:8790`). |
-| `RELAY_KEY` | Required on the relay URL, as `/wisp/<key>/`. |
+| `RELAY_KEY` | The admin key: also works as an access token that makes an admin account. |
+| `PUBLIC_URL` | The server's public address, for returning from account linking. |
+| `DATA_DIR` | Where the database and images go (default `./data`). |
 | `DEEPSEEK_API_KEY` | Turns on the assistant (`server/ai.mjs`). The key stays on the relay; pages reach it through the HTTPS relay with the relay key. |
 | `ORIGINS` | Comma-separated page origins allowed to open the relay (empty: any). |
 | `STATIC=0` | Relay only; otherwise `dist/` is served too (local use). |

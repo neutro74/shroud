@@ -3,10 +3,11 @@
   import { fade } from 'svelte/transition';
   import Account from './Account.svelte';
   import Admin from './Admin.svelte';
+  import Chat from './Chat.svelte';
   import Soon from './Soon.svelte';
 
   let { page } = $props();
-  const VIEWS = { account: Account, admin: Admin };
+  const VIEWS = { account: Account, admin: Admin, chat: Chat };
   const View = $derived(VIEWS[page.name] ?? Soon);
 </script>
 

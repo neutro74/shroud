@@ -13,7 +13,7 @@ function chromePath() {
 }
 
 const BASE = process.env.SHROUD_URL || 'http://localhost:8790/';
-const browser = await chromium.launch({ executablePath: chromePath(), headless: process.env.HEADED !== '1', args: ['--disable-gpu-sandbox'] });
+const browser = await chromium.launch({ executablePath: chromePath(), headless: process.env.HEADED !== '1', args: ['--disable-gpu-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 page.on('console', (m) => process.env.QUIET !== '1' && console.log(`[console.${m.type()}]`, m.text().slice(0, 300)));

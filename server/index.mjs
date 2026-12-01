@@ -9,7 +9,9 @@ import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { httpRelay, stats } from './http-relay.mjs';
 import { resolveKey, mediaInfo } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
-import { MEDIA_DIR } from './store.mjs';
+import { MEDIA_DIR, DATA_DIR } from './store.mjs';
+import { readFileSync } from 'node:fs';
+import { upgradeLive } from './live.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8790);
@@ -99,6 +101,16 @@ const server = http.createServer((req, res) => {
   }
   const link = /^\/wisp\/link\/([a-z]+)\/return$/.exec(url.pathname);
   if (link && req.method === 'GET') return void linkReturn(link[1], url, res);
+  // The newest published version, for the permanent link (launcher/index.html) and open copies of Shroud.
+  // tools/release.sh writes it after each release.
+  if (url.pathname === '/wisp/latest') {
+    let body = '{}';
+    try {
+      body = readFileSync(join(DATA_DIR, 'latest.json'), 'utf8');
+    } catch {}
+    res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
+    return res.end(body);
+  }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     return res.end(JSON.stringify({ ok: true, relay: '/wisp/', key: !!RELAY_KEY }));
@@ -117,6 +129,11 @@ const server = http.createServer((req, res) => {
 
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, 'http://x');
+  const live = /^\/wisp\/([^/]+)\/live$/.exec(url.pathname);
+  if (live) {
+    if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return socket.destroy();
+    return upgradeLive(req, socket, head, decodeURIComponent(live[1]));
+  }
   const m = /^\/wisp\/(?:([^/]+)\/)?$/.exec(url.pathname);
   if (!m) return socket.destroy();
   if (ORIGINS.length && !ORIGINS.includes(req.headers.origin)) return socket.destroy();

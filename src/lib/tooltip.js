@@ -67,10 +67,12 @@ export function tip(node, value) {
   node.addEventListener('pointerenter', enter);
   node.addEventListener('pointerleave', hide);
   node.addEventListener('pointerdown', hide);
-  node.setAttribute('aria-label', node.getAttribute('aria-label') || opts.label);
+  const ownLabel = !node.getAttribute('aria-label');
+  if (ownLabel && opts?.label) node.setAttribute('aria-label', opts.label);
   return {
     update(v) {
       opts = typeof v === 'string' ? { label: v } : v;
+      if (ownLabel && opts?.label) node.setAttribute('aria-label', opts.label);
       if (owner === node && el?.classList.contains('on')) show(node, opts);
     },
     destroy() {

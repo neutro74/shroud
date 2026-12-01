@@ -24,6 +24,8 @@
   import Gate from './components/Gate.svelte';
   import Announcement from './components/Announcement.svelte';
   import { account, checkSession } from './lib/account.svelte.js';
+  import { startLive } from './lib/chat.svelte.js';
+  import { watchUpdates } from './lib/updates.js';
   import { fade } from 'svelte/transition';
 
   let systemTick = $state(0);
@@ -51,6 +53,7 @@
     if (signedIn && !started) {
       started = true;
       prepare().catch(() => {});
+      startLive();
     }
   });
 
@@ -92,6 +95,7 @@
     watchKeys(window);
     initCloak();
     checkSession();
+    watchUpdates();
     const t = setInterval(sleepIdleTabs, 60_000);
     if (isEmbedded()) document.documentElement.dataset.embedded = '';
     return () => clearInterval(t);

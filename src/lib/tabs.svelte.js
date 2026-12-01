@@ -88,6 +88,14 @@ export function duplicate(id) {
   if (t) newTab(t.url, { groupId: t.groupId });
 }
 
+// Switches to the tab already showing one of Shroud's pages, or opens it.
+export function openPage(url) {
+  const name = url.split('/')[2];
+  const t = session.tabs.find((x) => x.url.split('/')[2] === name && x.url.startsWith('shroud://'));
+  if (t) activate(t.id);
+  else newTab(url);
+}
+
 export function navigate(id, input) {
   const tab = session.tabs.find((t) => t.id === id);
   if (!tab) return;

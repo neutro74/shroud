@@ -2,6 +2,7 @@
 // like any page, so a filter sees nothing it can match. Bodies are JSON, except uploads (raw bytes).
 import { routes as accountRoutes, PUBLIC, HttpError } from './accounts.mjs';
 import { linkRoutes } from './link.mjs';
+import { chatRoutes } from './chat.mjs';
 
 const table = [];
 export function addRoutes(map) {
@@ -14,6 +15,7 @@ export function addRoutes(map) {
 }
 addRoutes(accountRoutes);
 addRoutes(linkRoutes);
+addRoutes(chatRoutes);
 
 // auth: what the relay key resolved to (see accounts.resolveKey). Returns { status, json }.
 export async function handleApi({ auth, method, address, raw, headers, ip, signal }) {

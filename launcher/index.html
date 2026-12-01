@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Shroud</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0d12; color: #9c9eb0; font: 13px system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  .g { width: 34px; height: 34px; animation: p 1.2s ease-in-out infinite; }
+  @keyframes p { 50% { opacity: .45; transform: scale(.92); } }
+</style>
+</head>
+<body>
+<svg class="g" viewBox="0 0 24 24" aria-label="Opening Shroud"><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" fill="#e9e9f1"/><ellipse cx="9" cy="10.5" rx="1.35" ry="1.7" fill="#0c0d12"/><ellipse cx="15" cy="10.5" rx="1.35" ry="1.7" fill="#0c0d12"/></svg>
+<script>
+  // The permanent link: asks the Pi which version of Shroud is newest and opens it. This page never
+  // changes, so the link never does. Without an answer it opens the last version it knew.
+  var LATEST = 'https://homelab.tail40e4e3.ts.net/wisp/latest';
+  var FALLBACK = '__FALLBACK__';
+  var KEY = 'shroud:latest-url';
+  var done = false;
+  function known() {
+    try { return localStorage.getItem(KEY) || FALLBACK; } catch (e) { return FALLBACK; }
+  }
+  function go(url) {
+    if (done) return;
+    done = true;
+    location.replace(url + location.hash);
+  }
+  setTimeout(function () { go(known()); }, 4000);
+  fetch(LATEST, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var ok = j && typeof j.url === 'string' && new URL(j.url).origin === location.origin;
+      if (ok) { try { localStorage.setItem(KEY, j.url); } catch (e) {} }
+      go(ok ? j.url : known());
+    })
+    .catch(function () { go(known()); });
+</script>
+</body>
+</html>
