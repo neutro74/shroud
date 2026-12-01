@@ -4,16 +4,21 @@
   import { tick } from 'svelte';
   import { tip } from '../lib/tooltip.js';
   import { settings, ui, toast } from '../lib/state.svelte.js';
-  import { chat, send, stop, reset } from '../lib/ai.svelte.js';
+  import { chat, send, stop, reset, library, loadLibrary, openChat } from '../lib/ai.svelte.js';
+  import { openPage } from '../lib/tabs.svelte.js';
+  import { scale } from 'svelte/transition';
   import { markdown } from '../lib/markdown.js';
   import { newTab } from '../lib/tabs.svelte.js';
   import DrawerHeader from './ui/DrawerHeader.svelte';
-  import { Sparkles, SquarePen, ArrowUp, Square, Globe, Search, FileText, MousePointerClick, Keyboard, ArrowDownUp, ArrowLeft, AppWindow, Check, X, Copy, ChevronRight, Clock, Calculator, Ruler, CalendarDays, Dices, AlarmClock, CloudSun, Coins, BookOpen, BookmarkPlus, SquareX } from '@lucide/svelte';
+  import { Sparkles, SquarePen, ArrowUp, Square, Globe, Search, FileText, MousePointerClick, Keyboard, ArrowDownUp, ArrowLeft, AppWindow, Check, X, Copy, ChevronRight, Clock, Calculator, Ruler, CalendarDays, Dices, AlarmClock, CloudSun, Coins, BookOpen, BookmarkPlus, SquareX, Brain, History, Maximize2 } from '@lucide/svelte';
 
-  const STEP_ICON = { open: Globe, search: Search, read_page: FileText, click: MousePointerClick, type: Keyboard, scroll: ArrowDownUp, back: ArrowLeft, list_tabs: AppWindow, switch_tab: AppWindow, close_tab: SquareX, bookmark_page: BookmarkPlus, get_time: Clock, calculate: Calculator, convert_units: Ruler, dates: CalendarDays, random: Dices, timer: AlarmClock, weather: CloudSun, currency: Coins, define: BookOpen, read_url: FileText };
+  const STEP_ICON = { open: Globe, search: Search, read_page: FileText, click: MousePointerClick, type: Keyboard, scroll: ArrowDownUp, back: ArrowLeft, list_tabs: AppWindow, switch_tab: AppWindow, close_tab: SquareX, bookmark_page: BookmarkPlus, get_time: Clock, calculate: Calculator, convert_units: Ruler, dates: CalendarDays, random: Dices, timer: AlarmClock, weather: CloudSun, currency: Coins, define: BookOpen, read_url: FileText, remember: Brain, forget: Brain };
   const IDEAS = ['Summarize this page', 'What’s the weather this week?', 'Find the latest news on…', 'What can you do?'];
 
+  // page: the full Assistant page (shroud://ai), which has its own conversation list.
+  let { page = false } = $props();
   let text = $state('');
+  let recent = $state(false);
   let input = $state();
   let log = $state();
   let stick = true;
@@ -51,7 +56,10 @@
   });
 
   $effect(() => {
-    if (ui.drawer === 'assistant') setTimeout(() => input?.focus(), 250);
+    if (page || ui.drawer === 'assistant') setTimeout(() => input?.focus(), 250);
+  });
+  $effect(() => {
+    if (!library.loaded) loadLibrary();
   });
 
   function openLink(e) {
@@ -66,12 +74,30 @@
   const waiting = (it) => !it.done && (!it.parts.length || it.parts[it.parts.length - 1].kind === 'step' && it.parts[it.parts.length - 1].status !== 'run');
 </script>
 
-<div class="ai">
-  <DrawerHeader title="Assistant" icon={Sparkles} keys="Alt+A">
-    {#if chat.items.length}
-      <button class="icon-btn" use:tip={'New chat'} onclick={reset} transition:fade={{ duration: 150 }}><SquarePen size={15} strokeWidth={1.8} /></button>
-    {/if}
-  </DrawerHeader>
+<svelte:window onpointerdown={(e) => recent && !e.target.closest?.('.recent, .recent-btn') && (recent = false)} />
+
+<div class="ai" class:page>
+  {#if !page}
+    <DrawerHeader title="Assistant" icon={Sparkles} keys="Alt+A">
+      <span class="rw">
+        <button class="icon-btn recent-btn" class:on={recent} use:tip={'Recent chats'} onclick={() => (recent = !recent)}><History size={15} strokeWidth={1.8} /></button>
+        {#if recent}
+          <div class="recent" transition:scale={{ start: 0.95, duration: 180 }}>
+            {#each library.chats.slice(0, 12) as c (c.id)}
+              <button class:on={c.id === chat.id} onclick={() => ((recent = false), openChat(c.id))}>{c.title}</button>
+            {:else}
+              <p>No saved chats yet.</p>
+            {/each}
+            <button class="all" onclick={() => ((recent = false), openPage('shroud://ai'))}>All chats</button>
+          </div>
+        {/if}
+      </span>
+      <button class="icon-btn" use:tip={'Open full page'} onclick={() => ((ui.drawer = null), openPage('shroud://ai'))}><Maximize2 size={14} strokeWidth={1.8} /></button>
+      {#if chat.items.length}
+        <button class="icon-btn" use:tip={'New chat'} onclick={reset} transition:fade={{ duration: 150 }}><SquarePen size={15} strokeWidth={1.8} /></button>
+      {/if}
+    </DrawerHeader>
+  {/if}
 
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div class="log" bind:this={log} onscroll={onScroll} onclick={openLink}>
@@ -159,6 +185,65 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+  }
+  /* The full page: one centred column, a little roomier. */
+  .page .log {
+    padding: 28px max(24px, calc((100% - 760px) / 2)) 24px;
+    gap: 18px;
+  }
+  .page .composer {
+    width: min(760px, calc(100% - 48px));
+    margin-left: auto;
+    margin-right: auto;
+    margin-bottom: 22px;
+  }
+  .page .empty h3 {
+    font-size: 22px;
+  }
+  .rw {
+    position: relative;
+  }
+  .recent {
+    position: absolute;
+    right: 0;
+    top: 34px;
+    z-index: 50;
+    width: 250px;
+    max-height: 360px;
+    overflow: auto;
+    padding: 5px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.6);
+    transform-origin: top right;
+  }
+  .recent button {
+    display: block;
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 8px;
+    text-align: left;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .recent button:hover,
+  .recent button.on {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .recent .all {
+    margin-top: 4px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 8px 8px;
+    color: var(--text);
+    font-weight: 550;
+  }
+  .recent p {
+    margin: 8px;
+    color: var(--faint);
   }
   .log {
     flex: 1;

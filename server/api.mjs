@@ -3,6 +3,8 @@
 import { routes as accountRoutes, PUBLIC, HttpError } from './accounts.mjs';
 import { linkRoutes } from './link.mjs';
 import { chatRoutes } from './chat.mjs';
+import { aiRoutes } from './aichats.mjs';
+import { codeRoutes } from './code.mjs';
 
 const table = [];
 export function addRoutes(map) {
@@ -16,6 +18,8 @@ export function addRoutes(map) {
 addRoutes(accountRoutes);
 addRoutes(linkRoutes);
 addRoutes(chatRoutes);
+addRoutes(aiRoutes);
+addRoutes(codeRoutes);
 
 // auth: what the relay key resolved to (see accounts.resolveKey). Returns { status, json }.
 export async function handleApi({ auth, method, address, raw, headers, ip, signal }) {

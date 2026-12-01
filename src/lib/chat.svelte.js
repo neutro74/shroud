@@ -157,7 +157,16 @@ function receive(m) {
   if (c) c.last = Math.max(c.last ?? 0, m.id);
 }
 
+// Other parts of Shroud listen for their own live events (the Code app's output, for one).
+const listeners = new Map();
+export function listen(type, fn) {
+  if (!listeners.has(type)) listeners.set(type, new Set());
+  listeners.get(type).add(fn);
+  return () => listeners.get(type).delete(fn);
+}
+
 function onEvent(t, d) {
+  for (const fn of listeners.get(t) ?? []) fn(d);
   switch (t) {
     case 'message': {
       addUsers(d.users);

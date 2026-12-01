@@ -404,21 +404,34 @@ function unitOf(raw) {
   return null;
 }
 
-function convert(value, from, to) {
-  if (!Number.isFinite(value)) return 'Failed: value must be a number.';
+// Units by kind, for the Calculator's converter.
+export const UNIT_GROUPS = { ...Object.fromEntries(Object.entries(UNITS).map(([k, v]) => [k, Object.keys(v)])), temperature: ['C', 'F', 'K'] };
+
+export function convertValue(value, from, to) {
   const a = unitOf(from);
   const b = unitOf(to);
-  if (!a) return `Failed: unknown unit “${from}”.`;
-  if (!b) return `Failed: unknown unit “${to}”.`;
-  if (a.cat !== b.cat) return `Failed: cannot convert ${a.cat} (${from}) to ${b.cat} (${to}).`;
+  if (!a) throw new Error(`unknown unit “${from}”`);
+  if (!b) throw new Error(`unknown unit “${to}”`);
+  if (a.cat !== b.cat) throw new Error(`cannot convert ${a.cat} (${from}) to ${b.cat} (${to})`);
   let out;
   if (a.cat === 'temperature') {
     const [ma, oa] = TEMP[a.key];
     const [mb, ob] = TEMP[b.key];
-    const c = (value + oa) * ma;
-    out = c / mb - ob;
+    out = ((value + oa) * ma) / mb - ob;
   } else out = (value * UNITS[a.cat][a.key]) / UNITS[b.cat][b.key];
-  return `${show(value)} ${a.key} = ${show(out)} ${b.key}`;
+  return { value: out, from: a.key, to: b.key };
+}
+
+export const formatNumber = (n) => show(n);
+
+function convert(value, from, to) {
+  if (!Number.isFinite(value)) return 'Failed: value must be a number.';
+  try {
+    const r = convertValue(value, from, to);
+    return `${show(value)} ${r.from} = ${show(r.value)} ${r.to}`;
+  } catch (e) {
+    return `Failed: ${e.message}.`;
+  }
 }
 
 /* ---------- dates ---------- */

@@ -4,7 +4,7 @@
   import { toggleDrawer } from '../lib/rail.js';
   import { toggleCloak } from '../lib/cloak.svelte.js';
   import { railMenu } from '../lib/menus.js';
-  import { Bookmark, History, Code, Ghost, Settings, Sparkles, MessagesSquare } from '@lucide/svelte';
+  import { Bookmark, History, Code, Ghost, Settings, Sparkles, MessagesSquare, LayoutGrid } from '@lucide/svelte';
   import { chat } from '../lib/chat.svelte.js';
   import { openPage } from '../lib/tabs.svelte.js';
   import AccountButton from './AccountButton.svelte';
@@ -48,6 +48,9 @@
       <item.icon size={18} strokeWidth={1.7} />
     </button>
   {/each}
+  <button class="r-btn" use:tip={{ label: 'Apps', side: 'left', delay: 350 }} onclick={() => openPage('shroud://apps')}>
+    <LayoutGrid size={18} strokeWidth={1.7} />
+  </button>
   <button class="r-btn" use:tip={{ label: 'Chat', side: 'left', delay: 350 }} onclick={() => openPage('shroud://chat')}>
     <MessagesSquare size={18} strokeWidth={1.7} />
     {#if chatAlerts}<span class="alert" class:mention={chatMention}>{chatAlerts > 9 ? '9+' : chatAlerts}</span>{/if}

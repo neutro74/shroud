@@ -5,7 +5,9 @@
   import Row from '../ui/Row.svelte';
   import Switch from '../ui/Switch.svelte';
   import Segmented from '../ui/Segmented.svelte';
-  import { Trash2 } from '@lucide/svelte';
+  import { Trash2, SlidersHorizontal } from '@lucide/svelte';
+  import { openPage } from '../../lib/tabs.svelte.js';
+  import { ui } from '../../lib/state.svelte.js';
 </script>
 
 <Group>
@@ -17,6 +19,9 @@
   </Row>
   <Row label="Show thinking" desc="Its reasoning, folded up above each answer.">
     <Switch bind:checked={settings.ai.showThinking} />
+  </Row>
+  <Row label="Personalize" desc="Your name, how it should answer, and what it remembers.">
+    <button class="btn" onclick={() => ((ui.drawer = null), openPage('shroud://ai'))}><SlidersHorizontal size={14} /> Open</button>
   </Row>
   <Row label="Conversation" desc={chat.items.length ? `${Math.ceil(chat.items.length / 2)} messages` : 'Nothing yet'}>
     <button class="btn" disabled={!chat.items.length} onclick={reset}><Trash2 size={14} /> Clear</button>

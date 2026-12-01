@@ -319,6 +319,40 @@ async function startSync(fresh) {
   });
 }
 
+// A document kept on this device and synced to the account (saved code, HTML projects, playlists…).
+const docs = new Map();
+export function syncedDoc(ns, fallback) {
+  if (docs.has(ns)) return docs.get(ns);
+  const local = 'shroud:doc:' + ns;
+  let saved = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(local) || 'null');
+  } catch {}
+  const doc = $state({ data: saved ?? fallback, ready: false });
+  docs.set(ns, doc);
+  api('GET', `/sync/${ns}`)
+    .then((r) => {
+      if (r.rev && r.data) doc.data = r.data;
+    })
+    .catch(() => {})
+    .finally(() => (doc.ready = true));
+  let timer;
+  let last = '';
+  $effect.root(() => {
+    $effect(() => {
+      const json = JSON.stringify(doc.data);
+      localStorage.setItem(local, json);
+      if (!doc.ready || json === last) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        last = json;
+        api('PUT', `/sync/${ns}`, { data: JSON.parse(json) }).catch(() => {});
+      }, 1200);
+    });
+  });
+  return doc;
+}
+
 export function linkPopup(url) {
   const w = 520;
   const h = 680;

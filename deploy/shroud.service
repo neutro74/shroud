@@ -24,9 +24,10 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-ProtectKernelTunables=yes
+# No ProtectKernelTunables: it stops the code sandbox (bubblewrap, server/code.mjs) from mounting its own /proc.
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# AF_NETLINK lets bubblewrap set up the sandbox's empty network.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 MemoryMax=512M
 
 [Install]
