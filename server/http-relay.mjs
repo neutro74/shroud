@@ -3,13 +3,17 @@
 //   description { u, m, h } and the body. The answer is a 4-byte length, JSON { s, t, h } and the body,
 //   under the same key stream, so a filter that decrypts the connection sees neither the site nor the page.
 // It refuses the same destinations as the Wisp relay: private, loopback and tailnet addresses, low ports.
+// Bodies travel compressed: gzip, deflate or brotli from the site passes straight through for the page to
+// unpack, and uncompressed text is gzipped here, since the relay's own replies cannot be compressed.
+// The address shroud-ai:chat goes to the assistant (ai.mjs) instead of a site.
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
 import net from 'node:net';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { Transform } from 'node:stream';
+import { Transform, Readable } from 'node:stream';
+import { aiChat } from './ai.mjs';
 
 const MAX_BODY = 64 * 1024 * 1024;
 const HOP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'proxy-connection', 'proxy-authorization', 'proxy-authenticate', 'host', 'content-length']);
@@ -35,6 +39,13 @@ function safeLookup(host, opts, cb) {
     else cb(null, ok[0].address, ok[0].family);
   });
 }
+
+// Connections to sites are kept open and reused across requests.
+const agents = {
+  'http:': new http.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 16 }),
+  'https:': new https.Agent({ keepAlive: true, maxSockets: 32, maxFreeSockets: 16 }),
+};
+const COMPRESSIBLE = /^(text\/(?!event-stream)|application\/(javascript|json|xml|wasm|manifest\+json|ld\+json|x-javascript)|image\/svg\+xml|font\/(ttf|otf))/i;
 
 const keyStream = (key, nonce) => createHash('sha256').update(`${key}:${nonce.toString('hex')}`).digest();
 
@@ -73,11 +84,28 @@ function decoder(encoding) {
       return zlib.createGunzip();
     case 'deflate':
       return zlib.createUnzip();
+    case 'zstd':
+      return zlib.createZstdDecompress ? zlib.createZstdDecompress() : null;
     case 'br':
       return zlib.createBrotliDecompress();
     default:
       return null;
   }
+}
+
+// Sends one framed, scrambled reply: length, { s, t, h, e }, then the body.
+function reply(res, cors, ks, info, body) {
+  const json = Buffer.from(JSON.stringify(info));
+  const head = Buffer.alloc(4 + json.length);
+  head.writeUInt32BE(json.length, 0);
+  json.copy(head, 4);
+  const xor = new Xor(ks);
+  res.writeHead(200, { ...cors, 'content-type': 'application/octet-stream' });
+  xor.pipe(res);
+  xor.write(head);
+  if (!body) return xor.end();
+  body.on('error', () => res.destroy());
+  body.pipe(xor);
 }
 
 export function httpRelay({ key, origins }) {
@@ -118,6 +146,15 @@ export function httpRelay({ key, origins }) {
       return fail(e.status || 400, 'bad request');
     }
 
+    if (String(meta.u).startsWith('shroud-ai:')) {
+      if (!key) return fail(403, 'The assistant needs a relay key.');
+      const ctrl = new AbortController();
+      res.on('close', () => ctrl.abort());
+      const out = await aiChat(body, ctrl.signal);
+      if (out.status !== 200) return reply(res, cors, ks, { s: out.status, t: '', h: [['content-type', 'text/plain']] }, Readable.from([out.text]));
+      return reply(res, cors, ks, { s: 200, t: 'OK', h: [['content-type', 'application/x-ndjson']] }, out.stream);
+    }
+
     let target;
     try {
       target = new URL(meta.u);
@@ -130,6 +167,8 @@ export function httpRelay({ key, origins }) {
     const host = target.hostname.replace(/^\[|\]$/g, '');
     if (net.isIP(host) && isBlocked(host)) return fail(403, `${host} is not a public address`);
 
+    // The encodings the page can unpack itself (older pages send none, and get plain bodies).
+    const canDecode = new Set(Array.isArray(meta.z) ? meta.z.filter((z) => ['gzip', 'deflate', 'br', 'zstd'].includes(z)) : []);
     const headers = {};
     for (const [k, v] of Array.isArray(meta.h) ? meta.h : []) {
       const name = String(k).toLowerCase();
@@ -142,34 +181,42 @@ export function httpRelay({ key, origins }) {
     const method = String(meta.m || 'GET').toUpperCase();
     if (body.length && method !== 'GET' && method !== 'HEAD') headers['content-length'] = String(body.length);
 
-    const up = (target.protocol === 'https:' ? https : http).request(target, { method, headers, lookup: safeLookup, timeout: 30_000, maxHeaderSize: 256 * 1024 });
+    const up = (target.protocol === 'https:' ? https : http).request(target, {
+      method,
+      headers,
+      agent: agents[target.protocol],
+      lookup: safeLookup,
+      timeout: 30_000,
+      maxHeaderSize: 256 * 1024,
+    });
     res.on('close', () => up.destroy());
     up.on('timeout', () => up.destroy(new Error('the site took too long to answer')));
     up.on('error', (e) => fail(502, e.code === 'EBLOCKED' ? e.message : `could not reach ${host}: ${e.code || e.message}`));
     up.on('response', (r) => {
-      const dec = method === 'HEAD' ? null : decoder(r.headers['content-encoding']);
+      const noBody = method === 'HEAD' || r.statusCode === 204 || r.statusCode === 304;
+      const enc = String(r.headers['content-encoding'] || '').trim().toLowerCase();
+      // Pass through what the page can unpack; unpack the rest here; gzip plain text the page will want.
+      let pass = !noBody && enc && canDecode.has(enc === 'x-gzip' ? 'gzip' : enc) ? (enc === 'x-gzip' ? 'gzip' : enc) : null;
+      const dec = !noBody && enc && !pass ? decoder(enc) : null;
+      const plain = !noBody && (!enc || dec);
+      const zip = plain && canDecode.has('gzip') && COMPRESSIBLE.test(String(r.headers['content-type'] || '')) ? zlib.createGzip({ level: 5 }) : null;
+      const recoded = pass || dec || zip;
       const out = [];
       for (let i = 0; i < r.rawHeaders.length; i += 2) {
         const name = r.rawHeaders[i].toLowerCase();
         if (HOP.has(name) && name !== 'content-length') continue;
-        if (dec && (name === 'content-encoding' || name === 'content-length')) continue;
-        if (name === 'host') continue;
+        if (recoded && (name === 'content-encoding' || name === 'content-length')) continue;
         out.push([r.rawHeaders[i], r.rawHeaders[i + 1]]);
       }
-      const info = Buffer.from(JSON.stringify({ s: r.statusCode, t: r.statusMessage || '', h: out }));
-      const head = Buffer.alloc(4 + info.length);
-      head.writeUInt32BE(info.length, 0);
-      info.copy(head, 4);
-      const xor = new Xor(ks);
-      res.writeHead(200, { ...cors, 'content-type': 'application/octet-stream' });
-      xor.pipe(res);
-      xor.write(head);
-      let src = r;
-      if (dec) {
-        dec.on('error', () => res.destroy());
-        src = r.pipe(dec);
+      let src = noBody ? null : r;
+      for (const st of [r, dec, zip]) st?.on('error', () => res.destroy());
+      if (dec) src = src.pipe(dec);
+      if (zip) {
+        src = src.pipe(zip);
+        pass = 'gzip';
       }
-      src.pipe(xor);
+      reply(res, cors, ks, { s: r.statusCode, t: r.statusMessage || '', h: out, ...(pass ? { e: pass } : {}) }, src);
+      if (noBody) r.resume();
     });
     up.end(body.length && method !== 'GET' && method !== 'HEAD' ? body : undefined);
   };

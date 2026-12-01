@@ -5,8 +5,9 @@
   import Library from './Library.svelte';
   import DevTools from './DevTools.svelte';
   import SettingsPanel from './settings/SettingsPanel.svelte';
+  import Assistant from './Assistant.svelte';
 
-  const WIDTH = { bookmarks: 320, history: 320, settings: 440 };
+  const WIDTH = { bookmarks: 320, history: 320, settings: 440, assistant: 400 };
   const width = (kind) => (kind === 'devtools' ? settings.devtoolsWidth : WIDTH[kind] ?? 320);
 
   // The last opened panel stays rendered while the drawer glides shut, and DevTools stays connected.
@@ -50,6 +51,8 @@
         <div class="pane" in:fly={{ x: 14, duration: 340, delay: 60, easing: cubicOut, opacity: 0 }} out:fade={{ duration: 120 }}>
           {#if shown === 'settings'}
             <SettingsPanel />
+          {:else if shown === 'assistant'}
+            <Assistant />
           {:else}
             <div class="lib"><Library kind={shown} back={false} /></div>
           {/if}

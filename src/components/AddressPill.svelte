@@ -14,8 +14,8 @@
   const tab = $derived(activeTab());
   const site = $derived(tab && tab.url !== HOME);
   const q0 = $derived(site ? searchQueryOf(tab.url) : null);
-  const text = $derived(!site ? '' : q0 ? q0 : displayUrl(tab.url));
-  const host = $derived(site ? text.split('/')[0] : '');
+  const text = $derived(!site ? '' : q0 ? q0 : settings.fullUrl ? tab.url : displayUrl(tab.url));
+  const host = $derived(site ? (text.match(/^(?:https?:\/\/)?[^/]+/)?.[0] ?? '') : '');
   const rest = $derived(site && !q0 ? text.slice(host.length) : '');
 
   const marked = $derived(site && isBookmarked(tab.url));

@@ -37,8 +37,29 @@ async function fromGitHub(path, type) {
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
 }
 
+// App and engine files carry content-hash names, so once fetched they are served from this cache without
+// asking the network again. One cache per published copy; older copies' caches are dropped.
+const ASSET_CACHE = 'shroud-app:' + SCOPE;
+const IMMUTABLE = [SCOPE + '{{dir}}/', SCOPE + 'assets/'];
+
+async function cacheFirst(request, produce) {
+  const cache = await caches.open(ASSET_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const r = await produce();
+  if (r.ok) cache.put(request, r.clone()).catch(() => {});
+  return r;
+}
+
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (event) =>
+  event.waitUntil(
+    (async () => {
+      for (const name of await caches.keys()) if (name.startsWith('shroud-app:') && name !== ASSET_CACHE) await caches.delete(name);
+      await self.clients.claim();
+    })(),
+  ),
+);
 
 self.addEventListener('message', (event) => {
   if (event.data === 'shroud:sw-status') event.source?.postMessage({ shroudSw: { failures, hasUV, hasScramjet } });
@@ -54,9 +75,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(uv.fetch(event));
     return;
   }
-  if (!RAW || event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== location.origin || !url.pathname.startsWith(SCOPE)) return;
-  const type = BINARY[url.pathname.split('.').pop().toLowerCase()];
-  if (type) event.respondWith(fromGitHub(url.pathname.slice(SCOPE.length), type));
+  const type = RAW && BINARY[url.pathname.split('.').pop().toLowerCase()];
+  const produce = type ? () => fromGitHub(url.pathname.slice(SCOPE.length), type) : () => fetch(event.request);
+  if (IMMUTABLE.some((p) => url.pathname.startsWith(p))) event.respondWith(cacheFirst(event.request, produce));
+  else if (type) event.respondWith(produce());
 });

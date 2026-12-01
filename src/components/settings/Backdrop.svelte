@@ -2,7 +2,7 @@
   import { settings, toast } from '../../lib/state.svelte.js';
   import { themeById, accentHex } from '../../lib/themes.js';
   import { putFile, deleteFile, forgetUrl, fileUrl } from '../../lib/db.js';
-  import { SCENES, scenePalette } from '../../lib/backgrounds/index.js';
+  import { SCENES, SCENE_NAMES, scenePalette } from '../../lib/backgrounds/index.js';
   import Row from '../ui/Row.svelte';
   import Group from '../ui/Group.svelte';
   import Slider from '../ui/Slider.svelte';
@@ -47,7 +47,7 @@
 <Group>
 <Row label="Style" stack>
 <div class="kinds">
-  {#each [{ v: 'constellation', label: 'Constellation' }, { v: 'waves', label: 'Waves' }] as k (k.v)}
+  {#each Object.entries(SCENE_NAMES).map(([v, label]) => ({ v, label })) as k (k.v)}
     <button class="kind" class:on={bg.kind === k.v} onclick={() => (bg.kind = k.v)}>
       <canvas use:mini={k.v}></canvas>
       <span>{k.label}{#if bg.kind === k.v}<Check size={13} strokeWidth={2.4} />{/if}</span>

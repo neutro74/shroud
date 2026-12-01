@@ -22,6 +22,17 @@ function concat(a, b) {
 
 const NO_BODY = new Set([101, 204, 205, 304]);
 
+// Compressed bodies are unpacked here, so the relay can pass them through as the site sent them.
+const FORMAT = { gzip: 'gzip', br: 'brotli', zstd: 'zstd' };
+const UNPACK = Object.keys(FORMAT).filter((z) => {
+  try {
+    new DecompressionStream(FORMAT[z]);
+    return true;
+  } catch {
+    return false;
+  }
+});
+
 export default class HttpTransport {
   constructor({ wisp, key }) {
     const u = new URL(wisp);
@@ -40,7 +51,7 @@ export default class HttpTransport {
     const nonce = crypto.getRandomValues(new Uint8Array(16));
     const ks = await keyStream(this.key, nonce);
     const payload = body == null ? new Uint8Array(0) : new Uint8Array(await new Response(body).arrayBuffer());
-    const info = te.encode(JSON.stringify({ u: String(remote), m: method, h: headers || [] }));
+    const info = te.encode(JSON.stringify({ u: String(remote), m: method, h: headers || [], z: UNPACK }));
     const out = new Uint8Array(20 + info.length + payload.length);
     out.set(nonce);
     new DataView(out.buffer).setUint32(16, info.length);
@@ -91,7 +102,8 @@ export default class HttpTransport {
         return reader.cancel(reason);
       },
     });
-    return { body: stream, headers: meta.h, status: meta.s, statusText: meta.t || '' };
+    const unpacked = meta.e && FORMAT[meta.e] ? stream.pipeThrough(new DecompressionStream(FORMAT[meta.e])) : stream;
+    return { body: unpacked, headers: meta.h, status: meta.s, statusText: meta.t || '' };
   }
 
   connect(url, protocols, headers, onopen, onmessage, onclose, onerror) {

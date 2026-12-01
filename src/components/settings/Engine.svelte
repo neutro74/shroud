@@ -1,6 +1,7 @@
 <script>
   import { settings, ui, toast } from '../../lib/state.svelte.js';
-  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData, cleanRelay, probeWebSocket, activeTransport } from '../../lib/engines.js';
+  import { ENGINES, TRANSPORTS, switchEngine, setTransport, wispUrl, clearSiteData, clearPageCache, cleanRelay, probeWebSocket, activeTransport } from '../../lib/engines.js';
+  import Switch from '../ui/Switch.svelte';
   import Group from '../ui/Group.svelte';
   import Row from '../ui/Row.svelte';
   import Segmented from '../ui/Segmented.svelte';
@@ -107,6 +108,15 @@
   </Row>
   <Row label="Check connection" desc={ping ?? 'Opens a test connection to the relay.'}>
     <button class="btn" onclick={test} disabled={testing}><Activity size={14} strokeWidth={1.9} />{testing ? 'Testing' : 'Test'}</button>
+  </Row>
+</Group>
+
+<Group title="Speed">
+  <Row label="Cache pages" desc="Keeps sites' scripts, styles and images, as a browser does, so pages you revisit load faster.">
+    <Switch bind:checked={settings.pageCache} onchange={() => setTransport()} />
+  </Row>
+  <Row label="Clear cache" desc="Frees the space; pages fetch everything again.">
+    <button class="btn" onclick={async () => { await clearPageCache(); toast('Cache cleared', { icon: 'trash' }); }}><Eraser size={14} /> Clear</button>
   </Row>
 </Group>
 

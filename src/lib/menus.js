@@ -12,11 +12,15 @@ import { toggleDrawer, openSettings } from './rail.js';
 import { openOmnibox } from './keys.svelte.js';
 import { toggleCloak, PRESETS, presetIcon, panic, launchBlank } from './cloak.svelte.js';
 import { ENGINES, switchEngine } from './engines.js';
+import { reset as resetChat } from './ai.svelte.js';
+import { SCENE_NAMES } from './backgrounds/index.js';
 import {
   RotateCw, Copy, Pin, PinOff, FolderPlus, Folder, Bookmark, BookmarkMinus, X, Link, ListX, Ungroup, Pencil, Plus, Code,
   ArrowUpToLine, ArrowDownToLine, ArrowUp, ArrowDown, ChevronsDownUp, ChevronsUpDown, ArrowDownAZ, Undo2, ExternalLink,
   ArrowLeft, ArrowRight, Image, Search, ClipboardPaste, PanelLeft, PanelTop, Settings, Trash2, Clock, Ghost, Siren,
   SquareDashed, Zap, Palette, Eye, EyeOff, Clipboard, Type, Globe, Wallpaper,
+  Sparkles,
+  SquarePen,
 } from '@lucide/svelte';
 
 const copy = (text, what = 'Link') => navigator.clipboard.writeText(text).then(() => toast(`${what} copied`, { icon: 'link' }));
@@ -190,6 +194,12 @@ export function railMenu(e, kind) {
       { sep: true },
       { label: 'Clear history', icon: Trash2, danger: true, disabled: !history.items.length, action: () => ((history.items = []), toast('History cleared', { icon: 'trash' })) },
     ],
+    assistant: [
+      { label: ui.drawer === 'assistant' ? 'Close assistant' : 'Open assistant', icon: Sparkles, hint: 'Alt+A', action: () => toggleDrawer('assistant') },
+      { label: 'New chat', icon: SquarePen, action: () => (resetChat(), (ui.drawer = 'assistant')) },
+      { sep: true },
+      { label: 'Assistant settings', icon: Settings, action: () => openSettings('assistant') },
+    ],
     devtools: [
       { label: ui.drawer === 'devtools' ? 'Close DevTools' : 'Open DevTools', icon: Code, hint: 'Alt+I', action: () => toggleDrawer('devtools') },
       { label: 'Reset width', icon: ArrowLeft, action: () => (settings.devtoolsWidth = 560) },
@@ -220,7 +230,7 @@ export function railMenu(e, kind) {
 export function homeMenu(e) {
   const bg = settings.background;
   openMenu(e, [
-    { label: 'Background', icon: Wallpaper, items: [['constellation', 'Constellation'], ['waves', 'Waves'], ['solid', 'Gradient']].map(([k, l]) => ({ label: l, checked: bg.kind === k, action: () => (bg.kind = k) })).concat([{ sep: true }, { label: 'Your own…', icon: Image, action: () => openSettings('background') }]) },
+    { label: 'Background', icon: Wallpaper, items: [...Object.entries(SCENE_NAMES), ['solid', 'Gradient']].map(([k, l]) => ({ label: l, checked: bg.kind === k, action: () => (bg.kind = k) })).concat([{ sep: true }, { label: 'Your own…', icon: Image, action: () => openSettings('background') }]) },
     { label: 'Search with', icon: Search, items: Object.entries(searchEngines).map(([id, en]) => ({ label: en.name, image: engineIcon(id), checked: settings.search.engine === id, action: () => (settings.search.engine = id) })) },
     { sep: true },
     { label: 'Clock', checked: settings.home.clock, action: () => (settings.home.clock = !settings.home.clock) },

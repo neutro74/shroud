@@ -1,4 +1,5 @@
 // Lets bare-mux (Ultraviolet) drive the newer ProxyTransport modules, which use [name, value] header lists.
+import { withCache } from '../{{cacheTransport}}';
 const MODULES = {
   epoxy: new URL('../{{epoxy}}', import.meta.url).href,
   libcurl: new URL('../{{libcurl}}', import.meta.url).href,
@@ -34,8 +35,9 @@ export default class AdaptedTransport {
   async init() {
     const mod = await import(MODULES[this.opts.transport] ?? MODULES.libcurl);
     const T = mod.default;
-    this.inner = new T({ wisp: this.opts.wisp, key: this.opts.key });
-    await this.inner.init();
+    const t = new T({ wisp: this.opts.wisp, key: this.opts.key });
+    await t.init();
+    this.inner = this.opts.cache === false ? t : withCache(t);
     this.ready = true;
   }
 

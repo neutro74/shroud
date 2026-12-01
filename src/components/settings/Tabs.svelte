@@ -23,3 +23,12 @@
     <Switch bind:checked={settings.bookmarksBar} />
   </Row>
 </Group>
+
+<Group title="Pages">
+  <Row label="Scrollbars" desc="Hidden keeps pages clean; you can still scroll.">
+    <Segmented bind:value={settings.pageScrollbars} options={[{ value: 'hidden', label: 'Hidden' }, { value: 'site', label: "Site's own" }]} />
+  </Row>
+  <Row label="Full address" desc="Show https:// and the whole address in the address bar.">
+    <Switch bind:checked={settings.fullUrl} />
+  </Row>
+</Group>

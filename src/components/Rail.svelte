@@ -4,9 +4,10 @@
   import { toggleDrawer } from '../lib/rail.js';
   import { toggleCloak } from '../lib/cloak.svelte.js';
   import { railMenu } from '../lib/menus.js';
-  import { Bookmark, History, Code, Ghost, Settings } from '@lucide/svelte';
+  import { Bookmark, History, Code, Ghost, Settings, Sparkles } from '@lucide/svelte';
 
   const top = [
+    { id: 'assistant', label: 'Assistant', keys: 'Alt+A', icon: Sparkles },
     { id: 'bookmarks', label: 'Bookmarks', icon: Bookmark },
     { id: 'history', label: 'History', keys: 'Alt+H', icon: History },
     { id: 'devtools', label: 'DevTools', keys: 'Alt+I', icon: Code },
@@ -42,7 +43,16 @@
   {/each}
   <span class="spacer"></span>
   <button class="r-btn" class:lit={settings.cloak.enabled} use:tip={{ label: settings.cloak.enabled ? 'Cloak on' : 'Cloak off', keys: 'Alt+C', side: 'left', delay: 350 }} onclick={toggleCloak} oncontextmenu={(e) => railMenu(e, 'cloak')}>
-    <Ghost size={18} strokeWidth={1.7} fill={settings.cloak.enabled ? 'currentColor' : 'none'} />
+    {#if settings.cloak.enabled}
+      <!-- Cloaked: the ghost turns solid, with eyes cut out in the rail's colour. -->
+      <svg class="ghost-on" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" fill="var(--text)" stroke="var(--text)" stroke-width="1.7" stroke-linejoin="round" />
+        <ellipse cx="9" cy="10.5" rx="1.35" ry="1.7" fill="var(--chrome-solid)" />
+        <ellipse cx="15" cy="10.5" rx="1.35" ry="1.7" fill="var(--chrome-solid)" />
+      </svg>
+    {:else}
+      <Ghost size={18} strokeWidth={1.7} />
+    {/if}
   </button>
   <button
     class="r-btn"
@@ -95,7 +105,16 @@
     color: var(--text);
   }
   .r-btn.lit {
-    color: var(--accent);
+    color: var(--text);
+  }
+  .ghost-on {
+    animation: ghostin 380ms var(--spring);
+  }
+  @keyframes ghostin {
+    from {
+      transform: scale(0.6) rotate(-10deg);
+      opacity: 0.4;
+    }
   }
   /* An outline that glides to the open panel's icon. */
   .ring {

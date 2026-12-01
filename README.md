@@ -50,7 +50,10 @@ tools/deploy-pi.sh     # installs server/ to /opt/shroud and restarts shroud.ser
 ```
 
 - `deploy/shroud.service`: user `shroud`, `127.0.0.1:8790`, `STATIC=0` (relay only), `ORIGINS=https://cdn.staticdelivr.com`,
-  `MemoryMax=512M`. The key lives in `/etc/shroud.env` (`RELAY_KEY=...`, root only).
+  `MemoryMax=512M`. Keys live in `/etc/shroud.env` (`RELAY_KEY=...`, `DEEPSEEK_API_KEY=...`, root only).
+- Two ways in: Wisp over WebSocket at `/wisp/<key>/`, and the HTTPS relay at `/wisp/<key>/h` (`server/http-relay.mjs`) for
+  networks that stall WebSockets. The HTTPS relay scrambles each request and reply with a key stream from the relay key,
+  passes compressed bodies through for the page to unpack, and gzips plain text itself. The Auto transport picks one.
 - The relay refuses loopback, LAN, link-local and tailnet (100.64/10, fd7a:) addresses after DNS (wisp-js), UDP, and
   ports below 1024 other than 80 and 443.
 - The Pi has Node but no npm, so the script installs dependencies locally and copies them over, like the hub.
@@ -61,7 +64,8 @@ tools/deploy-pi.sh     # installs server/ to /opt/shroud and restarts shroud.ser
 | Variable | Meaning |
 | --- | --- |
 | `PORT`, `HOST` | Listen address (default `127.0.0.1:8790`). |
-| `RELAY_KEY` | Required `?k=` on the relay URL. |
+| `RELAY_KEY` | Required on the relay URL, as `/wisp/<key>/`. |
+| `DEEPSEEK_API_KEY` | Turns on the assistant (`server/ai.mjs`). The key stays on the relay; pages reach it through the HTTPS relay with the relay key. |
 | `ORIGINS` | Comma-separated page origins allowed to open the relay (empty: any). |
 | `STATIC=0` | Relay only; otherwise `dist/` is served too (local use). |
 | `BASE_PATH` | Serve `dist/` under a subfolder, to test CDN-style hosting locally. |
@@ -107,8 +111,10 @@ Shroud page ── one iframe per tab
 | `src/lib/tabs.svelte.js` | Tab, group, pin and bookmark actions; idle tabs fall asleep after the configured time. |
 | `src/lib/engines.js` | Service worker, transport, engines, per-frame `go()`/`decode()`, `relayFetch()`. |
 | `src/lib/icons.js` | Site icons through the relay, cached in IndexedDB. |
+| `src/lib/ai.svelte.js`, `browse.js`, `markdown.js` | The assistant: streaming chat, browser tools (open, search, read, click, type, scroll, tabs) and a safe Markdown renderer. |
+| `scripts/templates/cache-transport.js` | Page cache in front of either transport, shared by both engines. |
 | `src/lib/cloak.svelte.js` | Presets, title and icon swap, cover picture, about:blank, panic key. |
-| `src/lib/backgrounds/` | Constellation (drifting points linked to their nearest neighbours) and Waves (layered noise bands); colours come from the theme. |
+| `src/lib/backgrounds/` | Constellation, Waves, Aurora, Stars and Dots; colours come from the theme. |
 | `src/lib/devtools.js` | Loads chobitsu into the active tab's page and bridges it to the DevTools frontend (`public/vendor/devtools`, from Chii). |
 | `src/lib/menus.js` | Every right-click menu. |
 | `src/lib/tooltip.js` | Themed tooltips (`use:tip`) in place of native ones. |

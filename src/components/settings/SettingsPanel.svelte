@@ -9,6 +9,7 @@
   import StartPage from './StartPage.svelte';
   import Tabs from './Tabs.svelte';
   import Engine from './Engine.svelte';
+  import AssistantSettings from './AssistantSettings.svelte';
   import Cloak from './Cloak.svelte';
   import Data from './Data.svelte';
   import Shortcuts from './Shortcuts.svelte';
@@ -20,6 +21,7 @@
     { id: 'start', label: 'Start page', comp: StartPage },
     { id: 'tabs', label: 'Tabs', comp: Tabs },
     { id: 'engine', label: 'Engine', comp: Engine },
+    { id: 'assistant', label: 'Assistant', comp: AssistantSettings },
     { id: 'cloak', label: 'Cloaking', comp: Cloak },
     { id: 'data', label: 'Data', comp: Data },
     { id: 'shortcuts', label: 'Shortcuts', comp: Shortcuts },

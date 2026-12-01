@@ -51,8 +51,9 @@ export function wispUrl() {
   return u.href;
 }
 
-// Auto uses libcurl when the relay's WebSocket answers and HTTPS when the network stalls it.
-// Checked once per tab session, since a laptop moves between networks.
+// Auto uses libcurl when the relay's WebSocket answers and HTTPS when the network stalls it. Both are
+// checked at once: once HTTPS answers, the WebSocket gets a short grace period rather than a long timeout.
+// A network that needed HTTPS last time starts on HTTPS straight away and is rechecked in the background.
 let autoPick;
 export function probeWebSocket(timeout = 4500) {
   return new Promise((resolve) => {
@@ -75,14 +76,41 @@ export function probeWebSocket(timeout = 4500) {
     ws.onerror = () => done(false);
   });
 }
+export const relayHttpUrl = () => new URL('h', wispUrl().replace(/^ws/, 'http')).href;
+export function probeHttp(timeout = 4500) {
+  return fetch(relayHttpUrl(), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(timeout) })
+    .then((r) => r.status === 204)
+    .catch(() => false);
+}
+const LAST_PICK = 'shroud:last-transport';
+async function pickTransport() {
+  const ws = probeWebSocket();
+  const http = probeHttp();
+  const first = await Promise.race([ws.then((ok) => (ok ? 'ws' : 'ws-failed')), http.then((ok) => (ok ? 'http' : 'http-failed'))]);
+  if (first === 'ws') return 'libcurl';
+  if (first === 'ws-failed') return (await http) ? 'https' : 'libcurl';
+  if (first === 'http-failed') return 'libcurl';
+  const grace = new Promise((r) => setTimeout(() => r(false), 900));
+  return (await Promise.race([ws, grace])) ? 'libcurl' : 'https';
+}
 export function activeTransport() {
   if (settings.transport !== 'auto') return Promise.resolve(TRANSPORTS[settings.transport] ? settings.transport : 'libcurl');
   autoPick ??= (async () => {
     const memo = 'shroud:auto-transport:' + wispUrl();
     const saved = sessionStorage.getItem(memo);
     if (saved && TRANSPORTS[saved]) return saved;
-    const pick = (await probeWebSocket()) ? 'libcurl' : 'https';
-    sessionStorage.setItem(memo, pick);
+    const remember = (pick) => {
+      sessionStorage.setItem(memo, pick);
+      localStorage.setItem(LAST_PICK, pick);
+    };
+    if (localStorage.getItem(LAST_PICK) === 'https') {
+      // HTTPS works on every network, so start with it and see whether this one allows the faster WebSocket.
+      sessionStorage.setItem(memo, 'https');
+      probeWebSocket().then((ok) => localStorage.setItem(LAST_PICK, ok ? 'libcurl' : 'https'));
+      return 'https';
+    }
+    const pick = await pickTransport();
+    remember(pick);
     if (pick === 'https') toast('This network blocks WebSockets, so Shroud is using its HTTPS relay', { icon: 'engine', duration: 5000 });
     return pick;
   })();
@@ -129,7 +157,9 @@ export function transport() {
     const Transport = mod.default ?? mod.LibcurlClient ?? mod.EpoxyTransport;
     const tr = new Transport({ wisp: wispUrl(), key: settings.wispKey });
     if (!tr.ready && tr.init) await tr.init();
-    return tr;
+    if (settings.pageCache === false) return tr;
+    const { withCache } = await import(/* @vite-ignore */ asset(ASSETS.cacheTransport));
+    return withCache(tr);
   })();
   transportPromise.catch(() => (transportPromise = null));
   return transportPromise;
@@ -188,7 +218,7 @@ async function scramjetController() {
 const UV_PREFIX = BASE.pathname + PREFIX.uv;
 const BAREMUX_ADAPTER = asset(ASSETS.baremuxAdapter);
 
-const adapterOptions = async () => ({ wisp: wispUrl(), key: settings.wispKey, transport: await activeTransport() });
+const adapterOptions = async () => ({ wisp: wispUrl(), key: settings.wispKey, transport: await activeTransport(), cache: settings.pageCache !== false });
 
 let bareMux;
 async function uvReady() {
@@ -223,6 +253,7 @@ export async function prepare(engine = settings.engine) {
 export async function setTransport() {
   transportPromise = null;
   autoPick = null;
+  aiTransport = null;
   if (scramjet) {
     const c = await scramjet;
     c.setTransport(await transport());
@@ -261,6 +292,23 @@ export async function attach(iframe, engine) {
       }
     },
   };
+}
+
+// Pages' cached scripts, styles and images (scripts/templates/cache-transport.js).
+export async function clearPageCache() {
+  await caches.delete('shroud-pages');
+}
+
+// The assistant (server/ai.mjs), always over the HTTPS relay so it works on networks that block WebSockets.
+// Resolves to a stream of JSON lines: {r} reasoning, {c} answer text, {u} token usage.
+let aiTransport;
+export async function aiStream(payload, signal) {
+  aiTransport ??= import(/* @vite-ignore */ asset(ASSETS.httpTransport)).then((m) => new m.default({ wisp: wispUrl(), key: settings.wispKey }));
+  aiTransport.catch(() => (aiTransport = null));
+  const t = await aiTransport;
+  const r = await t.request(new URL('shroud-ai:chat'), 'POST', JSON.stringify(payload), [['content-type', 'application/json']], signal);
+  if (r.status !== 200) throw new Error((r.body ? await new Response(r.body).text() : '') || `The assistant answered ${r.status}`);
+  return r.body;
 }
 
 // Only the engines' own cookie stores: the origin may be shared with other sites on the same CDN.
