@@ -236,11 +236,4 @@
     border: 1px dashed var(--line);
     border-radius: var(--r-md);
   }
-  .scroll {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-  .scroll:hover {
-    scrollbar-color: var(--press) transparent;
-  }
 </style>

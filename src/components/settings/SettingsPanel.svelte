@@ -183,8 +183,6 @@
     min-height: 0;
     overflow-y: auto;
     padding: 4px 14px 0;
-    scrollbar-width: thin;
-    scrollbar-color: var(--press) transparent;
   }
   section {
     padding-top: 14px;

@@ -168,11 +168,6 @@
     overflow-y: auto;
     margin: 0 -4px;
     padding: 0 4px 12px;
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-  .list:hover {
-    scrollbar-color: var(--press) transparent;
   }
   .day {
     position: sticky;

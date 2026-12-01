@@ -1,13 +1,14 @@
 <script>
   import { fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { activeTab, activate, navigate, newTab, openPin } from '../lib/tabs.svelte.js';
+  import { activeTab, activate, navigate, newTab, openPin, isBookmarked, toggleBookmark } from '../lib/tabs.svelte.js';
   import { HOME, displayUrl, searchQueryOf, searchEngines, engineIcon } from '../lib/url.js';
-  import { settings, ui } from '../lib/state.svelte.js';
+  import { settings, ui, toast } from '../lib/state.svelte.js';
+  import { tip } from '../lib/tooltip.js';
   import { localResults, remoteSuggestions, primaryAction } from '../lib/suggest.js';
   import Favicon from './ui/Favicon.svelte';
   import { addressMenu } from '../lib/menus.js';
-  import { Search, Lock, Globe, AppWindow, Pin, Bookmark, Clock, CornerDownLeft } from '@lucide/svelte';
+  import { Search, Lock, Globe, AppWindow, Pin, Bookmark, Clock, CornerDownLeft, Star, Link2 } from '@lucide/svelte';
 
   // The address bar edits in place, with suggestions dropping down under it.
   const tab = $derived(activeTab());
@@ -16,6 +17,9 @@
   const text = $derived(!site ? '' : q0 ? q0 : displayUrl(tab.url));
   const host = $derived(site ? text.split('/')[0] : '');
   const rest = $derived(site && !q0 ? text.slice(host.length) : '');
+
+  const marked = $derived(site && isBookmarked(tab.url));
+  let pop = $state(0);
 
   let editing = $state(false);
   let q = $state('');
@@ -117,7 +121,7 @@
 </script>
 
 <!-- One field in both states, styled like the start page search: focusing only brightens the frame. -->
-<div class="bar" class:editing oncontextmenu={(e) => !editing && addressMenu(e)} role="presentation">
+<div class="bar" class:editing class:acts={site && !editing} oncontextmenu={(e) => !editing && addressMenu(e)} role="presentation">
   <div class="box">
     <span class="ico">
       {#if editing || !site}
@@ -149,6 +153,24 @@
           <span class="text placeholder">Search {searchEngines[settings.search.engine].name} or type a URL</span>
         {/if}
       </button>
+      {#if site}
+        <span class="actions">
+          <button class="act" use:tip={'Copy link'} onclick={() => navigator.clipboard.writeText(tab.url).then(() => toast('Link copied', { icon: 'link' }))}>
+            <Link2 size={14} strokeWidth={1.9} />
+          </button>
+          <button
+            class="act star"
+            class:on={marked}
+            use:tip={marked ? 'Remove bookmark' : { label: 'Bookmark', keys: 'Alt+B' }}
+            onclick={() => {
+              pop++;
+              toggleBookmark(tab);
+            }}
+          >
+            {#key pop}<span class="s"><Star size={14} strokeWidth={1.9} fill={marked ? 'currentColor' : 'none'} /></span>{/key}
+          </button>
+        </span>
+      {/if}
     {/if}
   </div>
 
@@ -259,6 +281,49 @@
     align-items: center;
     text-align: left;
     cursor: text;
+  }
+  .acts .pretty {
+    right: 66px;
+  }
+  .actions {
+    position: absolute;
+    right: 5px;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 1px;
+    animation: textin 260ms var(--ease) both;
+  }
+  .act {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 24px;
+    border-radius: 7px;
+    color: var(--faint);
+    transition:
+      background var(--t-fast),
+      color var(--t-fast);
+  }
+  .act:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .act:active {
+    background: var(--press);
+  }
+  .star.on {
+    color: var(--accent);
+  }
+  .s {
+    display: grid;
+    animation: starpop 420ms var(--spring);
+  }
+  @keyframes starpop {
+    40% {
+      transform: scale(1.3) rotate(-12deg);
+    }
   }
   .text {
     min-width: 0;

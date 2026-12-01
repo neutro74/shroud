@@ -8,7 +8,7 @@ export function activeTab() {
   return session.tabs.find((t) => t.id === session.activeId) ?? null;
 }
 
-const IDLE = Object.freeze({ loading: false, nav: 0, engine: null, awake: false, error: null, lastActive: 0, progress: 0 });
+const IDLE = Object.freeze({ loading: false, painted: true, nav: 0, engine: null, awake: false, error: null, lastActive: 0, progress: 0 });
 
 // Read-only view for templates and derived values, which must not create state.
 export function peekLive(id) {
@@ -16,7 +16,7 @@ export function peekLive(id) {
 }
 
 export function liveOf(id) {
-  live[id] ??= { loading: false, nav: 0, engine: null, awake: false, error: null, lastActive: Date.now(), progress: 0 };
+  live[id] ??= { loading: false, painted: false, nav: 0, engine: null, awake: false, error: null, lastActive: Date.now(), progress: 0 };
   return live[id];
 }
 
@@ -93,8 +93,9 @@ export function navigate(id, input) {
   const url = resolveInput(input, settings.search.engine);
   if (!url) return;
   tab.url = url;
-  if (url === HOME) tab.title = 'Home';
-  else recordHistory(url, '');
+  // Until the new page names itself, the tab shows its address, as browsers do.
+  tab.title = url === HOME ? 'Home' : '';
+  if (url !== HOME) recordHistory(url, '');
   const l = liveOf(id);
   l.awake = true;
   l.error = null;

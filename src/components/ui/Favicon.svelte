@@ -20,15 +20,13 @@
     return () => (live = false);
   });
 
-  const letter = $derived((hostOf(url) || '?')[0].toUpperCase());
 </script>
 
 {#if loaded && !failed}
   <img class="fav" src={loaded} alt="" width={size} height={size} style:width="{size}px" style:height="{size}px" onerror={() => (failed = true)} draggable="false" />
-{:else if url}
-  <span class="letter" style:width="{size}px" style:height="{size}px" style:font-size="{size * 0.62}px">{letter}</span>
 {:else}
-  <Globe size={size} strokeWidth={1.6} />
+  <!-- No icon (or not yet): a plain globe, like a browser's default favicon. -->
+  <span class="blank" style:width="{size}px" style:height="{size}px"><Globe size={Math.round(size * 0.94)} strokeWidth={size <= 16 ? 1.9 : 1.6} /></span>
 {/if}
 
 <style>
@@ -45,13 +43,10 @@
       transform: scale(0.8);
     }
   }
-  .letter {
+  .blank {
     display: grid;
     place-items: center;
     flex: none;
-    border-radius: 5px;
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 650;
+    color: var(--muted);
   }
 </style>

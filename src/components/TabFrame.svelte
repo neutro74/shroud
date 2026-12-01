@@ -12,6 +12,31 @@
   let iframe = $state();
   let handle = null;
   const l = liveOf(tab.id);
+  // The frame stays hidden until the page has drawn something, so a load never flashes a blank white frame.
+  let goneAt = 0;
+
+  // Neutral scrollbars for pages that do not style their own, readable on light and dark pages alike.
+  const PAGE_CSS = `::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-button{display:none}::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:10px;background:rgba(128,128,128,.5) padding-box}::-webkit-scrollbar-thumb:hover{background-color:rgba(128,128,128,.75)}`;
+  function styleScrollbars(doc) {
+    try {
+      const st = doc.createElement('style');
+      st.textContent = PAGE_CSS;
+      (doc.head || doc.documentElement).append(st);
+    } catch {}
+  }
+
+  function checkPainted() {
+    if (l.painted) return;
+    try {
+      const doc = iframe.contentDocument;
+      const href = iframe.contentWindow.location.href;
+      if (!doc || !href || href === 'about:blank') return;
+      const ready = doc.readyState !== 'loading';
+      // Heavy pages can hold DOMContentLoaded back while their content is already on screen.
+      const content = doc.body?.childElementCount > 0 && performance.now() - goneAt > 2500;
+      if (ready || content) l.painted = true;
+    } catch {}
+  }
 
   function hookWindow() {
     let win;
@@ -22,6 +47,8 @@
     } catch {
       return;
     }
+    styleScrollbars(win.document);
+    win.addEventListener('DOMContentLoaded', checkPainted);
     watchKeys(win);
     watchWindow(win, iframe);
     win.addEventListener('pointerdown', closeMenus, true);
@@ -110,6 +137,7 @@
       url = handle.decode(href);
     } catch {}
     if (url) reportPage(tab.id, { url, title: title?.trim() || undefined });
+    checkPainted();
     try {
       const ready = iframe.contentDocument?.readyState;
       if (ready === 'interactive' || ready === 'complete') l.loading = ready !== 'complete' && l.loading;
@@ -120,6 +148,9 @@
     l.loading = false;
     l.progress = 1;
     poll();
+    try {
+      if (!l.painted && iframe && iframe.contentWindow.location.href !== 'about:blank') l.painted = true;
+    } catch {}
   }
 
   // One handle per frame even if navigations arrive while the engine is still starting; only the latest one runs.
@@ -128,6 +159,8 @@
   async function go(url) {
     const mine = ++goSeq;
     l.loading = true;
+    l.painted = false;
+    goneAt = performance.now();
     l.error = null;
     try {
       attaching ??= attach(iframe, engine).then((h) => (handle = h));
@@ -159,7 +192,7 @@
     let timer;
     const tick = () => {
       poll();
-      timer = setTimeout(tick, active ? 400 : 1500);
+      timer = setTimeout(tick, !l.painted ? 120 : active ? 400 : 1500);
     };
     tick();
     return () => {
@@ -181,6 +214,7 @@
 <iframe
   bind:this={iframe}
   class:active
+  class:waiting={!l.painted}
   title={tab.title || 'Tab'}
   onload={onLoad}
   allow="fullscreen; clipboard-read; clipboard-write; autoplay; encrypted-media; picture-in-picture; camera; microphone; display-capture; geolocation; gamepad; web-share"
@@ -212,5 +246,11 @@
       opacity var(--t) var(--ease),
       transform var(--t) var(--ease),
       visibility 0s;
+  }
+  /* Still loading: kept rendering underneath the loading screen, out of sight. */
+  iframe.active.waiting {
+    opacity: 0;
+    transform: scale(0.992);
+    pointer-events: none;
   }
 </style>

@@ -1,8 +1,9 @@
 <script>
   import { fade } from 'svelte/transition';
-  import { session, settings, live } from '../lib/state.svelte.js';
+  import { session, settings, live, ui } from '../lib/state.svelte.js';
   import { activeTab, peekLive, navigate } from '../lib/tabs.svelte.js';
-  import { HOME } from '../lib/url.js';
+  import { HOME, hostOf } from '../lib/url.js';
+  import Favicon from './ui/Favicon.svelte';
   import { ENGINES, prepare } from '../lib/engines.js';
   import TabFrame from './TabFrame.svelte';
   import Home from './Home.svelte';
@@ -14,6 +15,30 @@
 
   // Tabs that hold a page; asleep tabs are dropped from the DOM until they are opened again.
   const mounted = $derived(session.tabs.filter((t) => t.url !== HOME && live[t.id]?.awake));
+
+  // Browser-style progress: creeps toward 90% while loading, then fills and fades out.
+  let progress = $state(0);
+  let showBar = $state(false);
+  $effect(() => {
+    const loading = !!state?.loading && !isHome;
+    if (loading) {
+      showBar = true;
+      if (progress >= 1) progress = 0;
+      progress = Math.max(progress, 0.08);
+      const t = setInterval(() => (progress += (0.9 - progress) * 0.07), 220);
+      return () => clearInterval(t);
+    }
+    if (!showBar) return;
+    progress = 1;
+    const t = setTimeout(() => {
+      showBar = false;
+      progress = 0;
+    }, 420);
+    return () => clearTimeout(t);
+  });
+
+  const waiting = $derived(!isHome && tab && state && !state.painted && !state.error);
+  const host = $derived(tab ? hostOf(tab.url).replace(/^www\./, '') : '');
 
   function retry(engine) {
     if (engine && engine !== settings.engine) settings.engine = engine;
@@ -33,9 +58,22 @@
     </div>
   {/if}
 
-  {#if state?.loading && !isHome}
-    <div class="bar" transition:fade={{ duration: 300 }}><i></i></div>
+  {#if waiting}
+    {#key tab.id}
+      <div class="loader" transition:fade={{ duration: 260 }}>
+        <div class="badge">
+          <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" /></svg>
+          <Favicon url={tab.url} size={26} />
+        </div>
+        <span class="host">{host}</span>
+        <span class="sub">{ui.engineStatus === 'starting' ? `Starting ${ENGINES[settings.engine].name}` : 'Loading'}</span>
+      </div>
+    {/key}
   {/if}
+
+  <div class="bar" class:show={showBar} class:done={progress >= 1} aria-hidden="true">
+    <i style:transform="scaleX({progress})"></i>
+  </div>
 
   {#if state?.error && !isHome}
     <div class="error" transition:fade={{ duration: 180 }}>
@@ -82,19 +120,95 @@
     right: 0;
     top: 0;
     height: 2px;
-    overflow: hidden;
-    z-index: 5;
+    z-index: 7;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms var(--ease) 160ms;
+  }
+  .bar.show {
+    opacity: 1;
+    transition-delay: 0s;
+  }
+  .bar.done {
+    opacity: 0;
+    transition-delay: 180ms;
   }
   .bar i {
     position: absolute;
     inset: 0;
-    width: 40%;
-    background: linear-gradient(90deg, transparent, var(--accent), transparent);
-    animation: slide 1.1s var(--ease) infinite;
+    transform-origin: left;
+    background: var(--accent);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+    border-radius: 0 2px 2px 0;
+    transition: transform 240ms var(--ease);
   }
-  @keyframes slide {
-    from { transform: translateX(-100%); }
-    to { transform: translateX(260%); }
+  .loader {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    background: var(--surface);
+    animation: appear 320ms var(--ease) 140ms both;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  .badge {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 10px;
+  }
+  .badge :global(.fav),
+  .badge :global(.blank) {
+    border-radius: 6px;
+  }
+  .ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: spin 0.9s linear infinite;
+  }
+  .ring circle {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-dasharray: 46 140;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  .badge::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    border: 2px solid var(--line);
+  }
+  .host {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    max-width: 60vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .sub {
+    font-size: 12px;
+    color: var(--faint);
   }
   .error {
     position: absolute;
