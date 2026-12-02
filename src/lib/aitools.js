@@ -1,5 +1,6 @@
 // The assistant's everyday tools: clock, calculator, unit and date maths, random picks, timers, and a few
 // lookups (weather, exchange rates, dictionary, reading a page) fetched through the relay like any page.
+import { clock, startTimer, cancelTimer, leftOf } from './clock.svelte.js';
 import { relayFetch } from './engines.js';
 import { toast } from './state.svelte.js';
 
@@ -568,27 +569,6 @@ function random(a) {
 
 /* ---------- timers ---------- */
 
-const timers = new Map();
-let timerSeq = 0;
-
-function chime() {
-  try {
-    const ac = new AudioContext();
-    [0, 0.22, 0.44].forEach((at, i) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.frequency.value = [880, 1175, 1568][i];
-      g.gain.setValueAtTime(0.0001, ac.currentTime + at);
-      g.gain.exponentialRampToValueAtTime(0.18, ac.currentTime + at + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + at + 0.5);
-      o.connect(g).connect(ac.destination);
-      o.start(ac.currentTime + at);
-      o.stop(ac.currentTime + at + 0.55);
-    });
-    setTimeout(() => ac.close(), 1500);
-  } catch {}
-}
-
 const fmtLeft = (ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
   const h = Math.floor(s / 3600);
@@ -596,18 +576,17 @@ const fmtLeft = (ms) => {
   return [h && `${h}h`, m && `${m}m`, s % 60 && `${s % 60}s`].filter(Boolean).join(' ') || '0s';
 };
 
+// Timers live in the Clock app's store, so they show (and can be paused or cancelled) there too.
 function timer(a) {
   if (a.action === 'list') {
-    if (!timers.size) return 'No timers running.';
-    return [...timers.entries()].map(([id, t]) => `#${id} ${t.label || 'Timer'}: ${fmtLeft(t.end - Date.now())} left`).join('\n');
+    if (!clock.timers.length) return 'No timers running.';
+    return clock.timers.map((t) => `#${t.id} ${t.label || 'Timer'}: ${fmtLeft(leftOf(t))} left${t.paused ? ' (paused)' : ''}`).join('\n');
   }
   if (a.action === 'cancel') {
-    const id = Number(a.id) || [...timers.keys()].pop();
-    const t = timers.get(id);
+    const t = clock.timers.find((x) => x.id === Number(a.id)) ?? clock.timers[clock.timers.length - 1];
     if (!t) return 'No such timer.';
-    clearTimeout(t.handle);
-    timers.delete(id);
-    return `Cancelled timer #${id}${t.label ? ` (${t.label})` : ''}.`;
+    cancelTimer(t.id);
+    return `Cancelled timer #${t.id}${t.label ? ` (${t.label})` : ''}.`;
   }
   let ms;
   if (a.at) {
@@ -624,16 +603,9 @@ function timer(a) {
     ms = target - Date.now();
   } else ms = Number(a.seconds) * 1000;
   if (!(ms > 0) || ms > 7 * 864e5) return 'Failed: a timer needs a positive length up to a week.';
-  const id = ++timerSeq;
-  const label = String(a.label ?? '').slice(0, 80);
-  const handle = setTimeout(() => {
-    timers.delete(id);
-    chime();
-    toast(`Time’s up${label ? `: ${label}` : ''}`, { icon: 'timer', duration: 20000 });
-  }, ms);
-  timers.set(id, { end: Date.now() + ms, label, handle });
+  const t = startTimer(ms, a.label ?? '');
   const at = new Date(Date.now() + ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `Timer #${id}${label ? ` “${label}”` : ''} set for ${fmtLeft(ms)} (ends at ${at}). It rings while Veil stays open.`;
+  return `Timer #${t.id}${t.label ? ` “${t.label}”` : ''} set for ${fmtLeft(ms)} (ends at ${at}). It rings while Veil stays open, and shows in the Clock app.`;
 }
 
 /* ---------- lookups through the relay ---------- */

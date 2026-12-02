@@ -6,5 +6,7 @@ import Code from '../components/pages/Code.svelte';
 import Html from '../components/pages/Html.svelte';
 import YouTube from '../components/pages/YouTube.svelte';
 import Notes from '../components/pages/Notes.svelte';
+import Clock from '../components/pages/Clock.svelte';
+import Translate from '../components/pages/Translate.svelte';
 
-export const VIEWS = { ai: AI, youtube: YouTube, notes: Notes, calculator: Calculator, weather: Weather, code: Code, html: Html };
+export const VIEWS = { ai: AI, youtube: YouTube, notes: Notes, clock: Clock, translate: Translate, calculator: Calculator, weather: Weather, code: Code, html: Html };
