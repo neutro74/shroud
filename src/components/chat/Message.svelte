@@ -6,15 +6,20 @@
   import { mediaUrl, account } from '../../lib/account.svelte.js';
   import { userOf, react, editMessage, deleteMessage, pinMessage } from '../../lib/chat.svelte.js';
   import { newTab } from '../../lib/tabs.svelte.js';
+  import { openVideo, thumb } from '../../lib/youtube.svelte.js';
+  import { go as goShard } from '../../lib/shards.js';
   import { tip } from '../../lib/tooltip.js';
   import Avatar from '../profile/Avatar.svelte';
   import Name from '../profile/Name.svelte';
   import { REACTIONS } from '../../lib/reactions.js';
-  import { SmilePlus, Reply, Pencil, Trash2, Pin, CornerUpRight, LogIn } from '@lucide/svelte';
+  import { SmilePlus, Reply, Pencil, Trash2, Pin, CornerUpRight, LogIn, Play } from '@lucide/svelte';
 
   let { m, grouped = false, canModerate = false, onreply, onuser, highlight = false } = $props();
   const author = $derived(userOf(m.author));
   const mine = $derived(m.author === account.user?.id);
+  // YouTube links play in the YouTube app: a card with the picture under the message.
+  const videos = $derived([...new Set([...(m.body ?? '').matchAll(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^ ]*&)?v=|shorts\/))([\w-]{11})/g)].map((x) => x[1]))].slice(0, 3));
+  const watch = (id) => (goShard('apps'), openVideo(id));
   const mentioned = $derived(account.user && new RegExp(`@${account.user.username}\\b`, 'i').test(m.body));
   let picking = $state(false);
   let editing = $state(false);
@@ -102,6 +107,13 @@
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
           <div class="body md" onclick={clickLink}>{@html html}{#if m.edited}<span class="ed" use:tip={day(m.edited)}>(edited)</span>{/if}</div>
         {/if}
+        {#each videos as id (id)}
+          <button class="ytc" onclick={() => watch(id)}>
+            <img src={thumb(id)} alt="" loading="lazy" />
+            <span class="ytp"><Play size={20} fill="currentColor" /></span>
+            <span class="ytl">Watch in YouTube</span>
+          </button>
+        {/each}
         {#if m.files?.length}
           <div class="files">
             {#each m.files as f (f.id)}
@@ -462,5 +474,53 @@
   .who {
     font-weight: 600;
     color: var(--text);
+  }
+  .ytc {
+    position: relative;
+    display: block;
+    width: min(360px, 100%);
+    aspect-ratio: 16 / 9;
+    margin-top: 6px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  .ytc img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 400ms var(--ease);
+  }
+  .ytc:hover img {
+    transform: scale(1.04);
+  }
+  .ytp {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    translate: -50% -50%;
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    transition: transform 240ms var(--spring);
+  }
+  .ytc:hover .ytp {
+    transform: scale(1.08);
+  }
+  .ytl {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    padding: 3px 9px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
   }
 </style>

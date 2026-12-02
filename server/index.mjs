@@ -10,6 +10,7 @@ import { httpRelay, stats } from './http-relay.mjs';
 import { resolveKey, mediaInfo } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
 import { serveArt } from './art.mjs';
+import { serveStream, serveDownload, servePic } from './youtube.mjs';
 import { MEDIA_DIR, DATA_DIR } from './store.mjs';
 import { readFileSync } from 'node:fs';
 import { upgradeLive } from './live.mjs';
@@ -114,6 +115,19 @@ const server = http.createServer((req, res) => {
     if (req.method === 'HEAD') return res.end();
     return createReadStream(join(MEDIA_DIR, info.id)).pipe(res);
   }
+  // YouTube: streams and downloads for signed-in people (the key is in the address, as a <video> can't send it),
+  // pictures for anyone.
+  const yts = /^\/wisp\/yt\/([^/]+)\/([\w-]{11})\/(\d+|download)$/.exec(url.pathname);
+  if (yts && (req.method === 'GET' || req.method === 'HEAD')) {
+    const auth = resolveKey(decodeURIComponent(yts[1]));
+    if (!auth?.user) {
+      res.writeHead(401, corsFor(req));
+      return res.end();
+    }
+    return void (yts[3] === 'download' ? serveDownload(yts[2], url.searchParams.get('q') ?? '720', req, res) : serveStream(yts[2], yts[3], req, res));
+  }
+  const yti = /^\/wisp\/yti\/(.+)$/.exec(url.pathname);
+  if (yti && req.method === 'GET') return void servePic(yti[1], url.search.slice(1) ? decodeURIComponent(url.search.slice(1)) : '', res);
   const art = /^\/wisp\/art\/(\d+)\/([\w.]+)$/.exec(url.pathname);
   if (art && req.method === 'GET') return void serveArt(art[1], art[2], req, res);
   const link = /^\/wisp\/link\/([a-z]+)\/return$/.exec(url.pathname);
