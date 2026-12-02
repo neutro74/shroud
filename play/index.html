@@ -80,10 +80,13 @@ const name = q.get('name') || game;
 document.title = `${name} · Veil`;
 const art = q.get('art');
 if (art) {
+  // Requested with CORS, which the isolated page always accepts (the Pi sends Access-Control-Allow-Origin).
   const hero = new Image();
+  hero.crossOrigin = 'anonymous';
   hero.onload = () => { $('art').style.backgroundImage = `url("${hero.src}")`; $('art').classList.add('shown'); };
   hero.src = art + '/library_hero.jpg';
   const logo = $('logo');
+  logo.crossOrigin = 'anonymous';
   logo.onload = () => (logo.hidden = false);
   logo.onerror = () => { $('name').textContent = name; $('name').hidden = false; };
   logo.src = art + '/logo.png';
