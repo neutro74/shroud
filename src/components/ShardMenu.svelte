@@ -20,6 +20,7 @@
   import { tip } from '../lib/tooltip.js';
   import { notes, center } from '../lib/notes.svelte.js';
   import { Bell } from '@lucide/svelte';
+  import QuickAsk from './QuickAsk.svelte';
 
   let open = $state(false);
   const unreadNotes = $derived(notes.list.filter((n) => !n.read).length);
@@ -30,6 +31,7 @@
   const st = $derived(me?.profile?.status === 'invisible' ? 'offline' : me?.profile?.status || 'online');
 
   let you = $state(false);
+  let asking = $state(false);
   let full = $state(!!document.fullscreenElement);
   const STATUSES = [['online', 'Online'], ['idle', 'Idle'], ['dnd', 'Busy'], ['invisible', 'Invisible']];
   const dark = $derived(settings.theme !== 'light');
@@ -42,7 +44,7 @@
     updateMe({ profile: { status: v } }).catch(() => {});
   }
   $effect(() => {
-    if (!open) you = false;
+    if (!open) (you = false), (asking = false);
   });
 
   function show() {
@@ -57,6 +59,8 @@
   }
   function hideSoon(ms = 280) {
     clearTimeout(timer);
+    // While you're asking something, it stays until you close it.
+    if (asking) return;
     timer = setTimeout(() => (open = false), ms);
   }
   function pick(id) {
@@ -76,7 +80,10 @@
         pick(shards[Number(n[1]) - 1].id);
       }
     }
-    if (open && e.key === 'Escape') open = false;
+    if (open && e.key === 'Escape') {
+      if (asking) asking = false;
+      else open = false;
+    }
   }
 </script>
 
@@ -90,8 +97,11 @@
 
 {#if open}
   <div class="scrim" transition:fade={{ duration: 240 }} onpointerdown={() => (open = false)} role="presentation"></div>
-  <EdgePanel edge="bottom" radius={28} class="shards-panel" label="Shards" onpointerenter={show} onpointerleave={() => hideSoon()}>
+  <EdgePanel edge="bottom" radius={28} class={asking ? 'shards-panel asking' : 'shards-panel'} label="Shards" onpointerenter={show} onpointerleave={() => hideSoon()}>
     <div class="inner">
+      {#if asking}
+        <QuickAsk onback={() => (asking = false)} onexpand={() => ((open = false), openApp('ai'))} />
+      {:else}
       <div class="grid">
         {#each shards as s, i (s.id)}
           <button class="tile" class:on={ui.space === s.id} style:--i={i} onclick={() => pick(s.id)}>
@@ -115,7 +125,7 @@
         {:else}
           <div class="row" in:fly={{ y: 8, duration: 240, easing: cubicOut }}>
             <button class="ib" use:tip={'New tab'} onclick={() => ((open = false), newTab(), go('browse'))}><Plus size={18} strokeWidth={1.7} /></button>
-            <button class="ib" use:tip={'Ask the assistant'} onclick={() => ((open = false), openApp('ai'))}><Sparkles size={17} strokeWidth={1.7} /></button>
+            <button class="ib" use:tip={'Ask the assistant'} onclick={() => (asking = true)}><Sparkles size={17} strokeWidth={1.7} /></button>
             <button class="ib" class:lit={settings.cloak.enabled} use:tip={settings.cloak.enabled ? 'Cloak on' : 'Cloak off'} onclick={toggleCloak}><Ghost size={17} strokeWidth={1.7} /></button>
             <button class="ib" use:tip={full ? 'Leave full screen' : 'Full screen'} onclick={toggleFull}>{#if full}<Minimize size={17} strokeWidth={1.7} />{:else}<Maximize size={17} strokeWidth={1.7} />{/if}</button>
             <button class="ib" use:tip={dark ? 'Light theme' : 'Dark theme'} onclick={() => (settings.theme = dark ? 'light' : 'dark')}>{#if dark}<Sun size={17} strokeWidth={1.7} />{:else}<Moon size={17} strokeWidth={1.7} />{/if}</button>
@@ -135,6 +145,7 @@
           </div>
         {/if}
       </div>
+      {/if}
     </div>
   </EdgePanel>
 {/if}
@@ -183,6 +194,10 @@
     left: 50%;
     translate: -50% 0;
     width: min(520px, calc(100vw - 80px));
+    transition: width 360ms var(--ease);
+  }
+  :global(.shards-panel.asking) {
+    width: min(600px, calc(100vw - 80px));
   }
   .inner {
     padding: 14px 14px 12px;

@@ -29,6 +29,8 @@
     ];
   });
   const list = $derived(settings.widgets.filter((w) => WIDGETS[w.type]));
+  // How many rows the board needs, so they can share the screen's height instead of the page scrolling.
+  const rows = $derived(Math.max(1, Math.ceil((list.reduce((n, w) => n + ({ s: 1, m: 2, l: 4 })[w.size], 0) + (edit ? 1 : 0)) / 4)));
   const hello = $derived.by(() => {
     const h = new Date().getHours();
     return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
@@ -66,7 +68,7 @@
       <p>{new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
     </header>
 
-    <div class="board">
+    <div class="board" style:--rows={rows}>
       {#each list as w, i (w.id)}
         {@const def = WIDGETS[w.type]}
         <section
@@ -129,14 +131,20 @@
     position: absolute;
     inset: 0;
     overflow-y: auto;
+    scrollbar-width: none;
   }
   .inner {
-    max-width: 1000px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 100%;
+    max-width: 1060px;
     margin: 0 auto;
-    padding: 8vh 32px 120px;
+    padding: clamp(24px, 6vh, 64px) 32px clamp(56px, 9vh, 90px);
   }
   header {
-    margin-bottom: 30px;
+    flex-shrink: 0;
+    margin-bottom: clamp(16px, 3.5vh, 30px);
   }
   h1 {
     margin: 0;
@@ -152,7 +160,10 @@
   .board {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 176px;
+    flex: 1;
+    min-height: 0;
+    max-height: calc(var(--rows) * 236px + (var(--rows) - 1) * 14px);
+    grid-auto-rows: minmax(128px, 1fr);
     grid-auto-flow: dense;
     gap: 14px;
   }

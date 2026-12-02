@@ -9,27 +9,28 @@
   import { Globe, Plus } from '@lucide/svelte';
 
   let { size } = $props();
-  const max = $derived(size === 'l' ? 8 : size === 'm' ? 3 : 2);
   const tabs = $derived(session.tabs.filter((t) => !isInternal(t.url)));
   const past = $derived.by(() => {
     const seen = new Set();
     return (history.items ?? []).filter((h) => h.url && !isInternal(h.url) && !seen.has(h.url) && seen.add(h.url));
   });
-  const rows = $derived(tabs.length ? tabs.slice(0, max).map((t) => ({ key: t.id, url: t.url, title: t.title, run: () => (activate(t.id), go('browse')) })) : past.slice(0, max).map((h) => ({ key: h.url, url: h.url, title: h.title, run: () => (newTab(h.url), go('browse')) })));
+  const rows = $derived(tabs.length ? tabs.map((t) => ({ key: t.id, url: t.url, title: t.title, run: () => (activate(t.id), go('browse')) })) : past.slice(0, 40).map((h) => ({ key: h.url, url: h.url, title: h.title, run: () => (newTab(h.url), go('browse')) })));
 </script>
 
 <div class="tw">
   <div class="head"><Globe size={15} strokeWidth={1.7} /> {tabs.length ? 'Open tabs' : 'Jump back in'}
     <button class="nt" onclick={() => (newTab(), go('browse'))} aria-label="New tab"><Plus size={14} /></button>
   </div>
-  {#each rows as r (r.key)}
-    <button class="it" onclick={r.run}>
-      <Favicon url={r.url} size={16} />
-      <span class="tt"><b>{r.title || displayUrl(r.url)}</b>{#if size !== 's'}<em>{displayUrl(r.url).split('/')[0]}</em>{/if}</span>
-    </button>
-  {:else}
-    <button class="quiet" onclick={() => (newTab(), go('browse'))}>Open a new tab</button>
-  {/each}
+  <div class="list">
+    {#each rows as r (r.key)}
+      <button class="it" onclick={r.run}>
+        <Favicon url={r.url} size={16} />
+        <span class="tt"><b>{r.title || displayUrl(r.url)}</b>{#if size !== 's'}<em>{displayUrl(r.url).split('/')[0]}</em>{/if}</span>
+      </button>
+    {:else}
+      <button class="quiet" onclick={() => (newTab(), go('browse'))}>Open a new tab</button>
+    {/each}
+  </div>
 </div>
 
 <style>
@@ -48,7 +49,24 @@
     font-weight: 600;
     color: var(--muted);
   }
+  .list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 -8px;
+    padding: 0 8px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  }
+  .list::-webkit-scrollbar {
+    display: none;
+  }
   .it {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     gap: 10px;
