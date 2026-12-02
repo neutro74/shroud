@@ -10,181 +10,109 @@
   import Editor from '../ui/Editor.svelte';
   import { Plus, Trash2, Pencil, RotateCw, ExternalLink, Download, Columns2, Rows2, Maximize2, Minimize2, Terminal as TermIcon, X, PanelLeftClose, PanelLeft, ChevronDown } from '@lucide/svelte';
 
-  // Starters in Shroud's own look: dark surfaces, soft text, rounded cards, gentle motion.
-  const BASE_CSS = `:root {
-  --bg: #0c0d12;
-  --surface: #15161e;
-  --raised: #1c1d27;
-  --line: rgba(225, 228, 255, 0.08);
-  --text: #e9e9f1;
-  --muted: #9c9eb0;
-  --faint: #62647a;
-  --radius: 16px;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-body {
+  // Plain starters: a dark page and readable text, nothing more.
+  const BASE_CSS = `body {
   margin: 0;
   min-height: 100vh;
-  background: var(--bg);
-  color: var(--text);
-  font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  -webkit-font-smoothing: antialiased;
+  display: grid;
+  place-items: center;
+  background: #0c0d12;
+  color: #e9e9f1;
+  font: 16px/1.6 system-ui, sans-serif;
 }
 `;
   const TEMPLATES = {
     blank: {
       name: 'Blank',
-      html: '<main class="card">\n  <h1>Hello</h1>\n  <p>Edit the HTML, CSS and JS tabs. The preview updates as you type.</p>\n</main>\n',
-      css: BASE_CSS + `body {
-  display: grid;
-  place-items: center;
-  padding: 24px;
+      html: '<main>\n  <h1>Hello</h1>\n  <p>Start building here.</p>\n</main>\n',
+      css: BASE_CSS + `h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
-.card {
-  max-width: 420px;
-  padding: 28px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+p {
+  margin: 6px 0 0;
+  color: #9c9eb0;
 }
-h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
-p { margin: 0; color: var(--muted); }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 `,
       js: '',
     },
     landing: {
       name: 'Landing page',
-      html: `<main>
-  <div class="mark">
-    <svg viewBox="0 0 24 24" width="30" height="30"><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z" fill="currentColor"/></svg>
-  </div>
-  <h1>Something quiet,<br><span>made well.</span></h1>
-  <p>A short line about what this is and why it's worth a look.</p>
-  <div class="actions">
-    <button id="go" class="primary">Get started</button>
-    <button class="ghost">Learn more</button>
-  </div>
-  <div class="cards">
-    <div class="card"><b>Fast</b><span>Opens in a blink.</span></div>
-    <div class="card"><b>Private</b><span>Nothing leaves your device.</span></div>
-    <div class="card"><b>Simple</b><span>One thing, done right.</span></div>
-  </div>
-</main>
-`,
-      css: BASE_CSS + `body {
-  display: grid;
-  place-items: center;
-  padding: 48px 24px;
-  background:
-    radial-gradient(600px 400px at 30% 10%, rgba(140, 130, 255, 0.12), transparent 70%),
-    radial-gradient(500px 400px at 80% 90%, rgba(255, 150, 220, 0.08), transparent 70%),
-    var(--bg);
+      html: '<main>\n  <h1>Something new</h1>\n  <p>One line about what it is.</p>\n  <button id="go">Get started</button>\n</main>\n',
+      css: BASE_CSS + `main {
+  max-width: 480px;
+  padding: 24px;
+  text-align: center;
 }
-main { max-width: 640px; text-align: center; }
-.mark {
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 22px;
-  border-radius: 18px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--text);
-  animation: float 5s ease-in-out infinite;
+h1 {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
 }
-h1 { margin: 0; font-size: clamp(32px, 6vw, 52px); line-height: 1.08; letter-spacing: -0.03em; }
-h1 span { color: var(--muted); }
-p { margin: 14px auto 26px; max-width: 420px; color: var(--muted); }
-.actions { display: flex; gap: 10px; justify-content: center; }
+p {
+  margin: 10px 0 28px;
+  color: #9c9eb0;
+}
 button {
-  height: 42px;
-  padding: 0 20px;
+  padding: 12px 22px;
+  border: 0;
   border-radius: 12px;
+  background: #e9e9f1;
+  color: #0c0d12;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.34, 1.4, 0.5, 1), background 0.2s;
 }
-button:active { transform: scale(0.96); }
-.primary { border: 0; background: var(--text); color: var(--bg); }
-.ghost { border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-.ghost:hover { background: var(--raised); }
-.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 44px; }
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  text-align: left;
-  animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.card:nth-child(2) { animation-delay: 0.08s; }
-.card:nth-child(3) { animation-delay: 0.16s; }
-.card span { color: var(--muted); font-size: 13px; }
-@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
-@keyframes float { 50% { transform: translateY(-5px); } }
 `,
       js: `document.getElementById("go").addEventListener("click", () => {
-  console.log("Get started clicked");
-  document.querySelector("h1 span").textContent = "let's go.";
+  console.log("Clicked");
 });
 `,
     },
     canvas: {
-      name: 'Canvas animation',
-      html: '<canvas id="c"></canvas>\n<p class="hint">Move the pointer around</p>\n',
-      css: BASE_CSS + `html, body { height: 100%; overflow: hidden; }
-canvas { display: block; width: 100%; height: 100%; }
-.hint {
-  position: fixed;
-  left: 50%;
-  bottom: 20px;
-  translate: -50% 0;
+      name: 'Canvas',
+      html: '<canvas id="c"></canvas>\n',
+      css: `html, body {
   margin: 0;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 12px;
+  height: 100%;
+  background: #0c0d12;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 `,
       js: `const c = document.getElementById("c");
 const x = c.getContext("2d");
-const pointer = { x: innerWidth / 2, y: innerHeight / 2 };
-addEventListener("pointermove", (e) => Object.assign(pointer, { x: e.clientX, y: e.clientY }));
-const dots = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), z: Math.random() }));
 
-function frame() {
-  c.width = innerWidth * devicePixelRatio;
-  c.height = innerHeight * devicePixelRatio;
-  x.scale(devicePixelRatio, devicePixelRatio);
-  for (const d of dots) {
-    const px = d.x * innerWidth + (pointer.x - innerWidth / 2) * d.z * 0.06;
-    const py = d.y * innerHeight + (pointer.y - innerHeight / 2) * d.z * 0.06;
-    x.fillStyle = \`rgba(233, 233, 241, \${0.15 + d.z * 0.6})\`;
-    x.beginPath();
-    x.arc(px, py, 0.6 + d.z * 1.6, 0, Math.PI * 2);
-    x.fill();
-    d.y -= 0.0004 * (0.3 + d.z);
-    if (d.y < 0) d.y = 1;
-  }
+function frame(t) {
+  c.width = innerWidth;
+  c.height = innerHeight;
+  x.fillStyle = "#e9e9f1";
+  x.beginPath();
+  x.arc(innerWidth / 2 + Math.cos(t / 600) * 80, innerHeight / 2 + Math.sin(t / 600) * 80, 6, 0, Math.PI * 2);
+  x.fill();
   requestAnimationFrame(frame);
 }
-frame();
+requestAnimationFrame(frame);
 `,
     },
   };
   const make = (t = 'blank', n = 1) => ({ id: crypto.randomUUID().slice(0, 8), name: n > 1 ? `Project ${n}` : TEMPLATES[t].name === 'Blank' ? 'My page' : TEMPLATES[t].name, html: TEMPLATES[t].html, css: TEMPLATES[t].css, js: TEMPLATES[t].js, updated: Date.now() });
 
-  const doc = syncedDoc('html', { projects: [make('landing')], current: null });
+  const doc = syncedDoc('html', { projects: [make('blank')], current: null });
+  // A project still holding one of the old starter pages, untouched, becomes the new blank one.
+  const OLD = ['<main>\n  <div class="mark">', '<main>\n  <h1>Something <span>new</span></h1>', '<main class="card">\n  <h1>Hello</h1>', '<h1>Hello!</h1>'];
+  $effect(() => {
+    if (!doc.ready) return;
+    for (const x of doc.data.projects) {
+      if (OLD.some((o) => x.html.startsWith(o))) Object.assign(x, { name: x.name === 'Landing page' ? 'My page' : x.name, html: TEMPLATES.blank.html, css: TEMPLATES.blank.css, js: '' });
+    }
+  });
   const projects = $derived(doc.data.projects);
   const p = $derived(projects.find((x) => x.id === doc.data.current) ?? projects[0]);
 
@@ -332,8 +260,8 @@ frame();
     <div class="panes" class:stack={layout === 'stack'}>
       <div class="edpane">
         <div class="tabs">
-          {#each [['html', 'HTML', '#ff7a59'], ['css', 'CSS', '#6bb3ff'], ['js', 'JS', '#f0db4f']] as [k, label, c] (k)}
-            <button class:on={tab === k} onclick={() => (tab = k)}><i style:background={c}></i>{label}</button>
+          {#each [['html', 'HTML'], ['css', 'CSS'], ['js', 'JS']] as [k, label] (k)}
+            <button class:on={tab === k} onclick={() => (tab = k)}>{label}</button>
           {/each}
         </div>
         <div class="edbox">
@@ -346,7 +274,6 @@ frame();
       </div>
       <div class="viewpane" class:full>
         <div class="vh">
-          <span class="dots"><i></i><i></i><i></i></span>
           <span class="vt">Preview</span>
           <button class="icon-btn" use:tip={full ? 'Exit full screen' : 'Full screen'} onclick={() => (full = !full)}>{#if full}<Minimize2 size={14} />{:else}<Maximize2 size={14} />{/if}</button>
         </div>

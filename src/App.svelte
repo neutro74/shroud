@@ -60,6 +60,15 @@
     }
   });
 
+  // The browser only slides when the switch is to or from it; otherwise it changes sides out of sight.
+  let lastSpace = ui.space;
+  let browserMoves = $state(true);
+  $effect.pre(() => {
+    const now = ui.space;
+    browserMoves = now === 'browse' || lastSpace === 'browse';
+    lastSpace = now;
+  });
+
   const sidebar = $derived(settings.layout === 'sidebar');
   const collapsed = $derived(sidebar && settings.sidebarCollapsed);
   const left = $derived(settings.sidebarSide === 'left');
@@ -111,7 +120,7 @@
   <Gate />
 {:else}
 <div class="desk" in:fade={{ duration: 420 }}>
-  <div class="window" class:away={ui.space !== 'browse'} style:--side={ORDER.indexOf(ui.space) > ORDER.indexOf('browse') ? -1 : 1} inert={ui.space !== 'browse'} role="application">
+  <div class="window" class:away={ui.space !== 'browse'} class:still={!browserMoves} style:--side={ORDER.indexOf(ui.space) > ORDER.indexOf('browse') ? -1 : 1} inert={ui.space !== 'browse'} role="application">
     {#if !sidebar}<TopBar />{/if}
     <Toolbar />
     {#if !sidebar}<BookmarksBar />{/if}
@@ -164,15 +173,15 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    transition:
-      transform 520ms cubic-bezier(0.65, 0, 0.35, 1),
-      opacity 520ms cubic-bezier(0.65, 0, 0.35, 1);
+    transition: transform 520ms cubic-bezier(0.65, 0, 0.35, 1);
   }
   /* Another Shard is showing: the browser slides aside (left or right of it) but keeps running. */
   .window.away {
-    transform: translateX(calc(var(--side) * 100%)) scale(0.96);
-    opacity: 0.4;
+    transform: translateX(calc(var(--side) * 100%));
     pointer-events: none;
+  }
+  .window.still {
+    transition: none;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
   .window > :global(.toolbar),

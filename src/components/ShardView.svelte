@@ -8,10 +8,8 @@
     return {
       duration: DURATION,
       easing: cubicInOut,
-      css: (t, u) => {
-        const x = out ? -d * u * 100 : d * u * 100;
-        return `transform: translateX(${x}%) scale(${1 - u * 0.04}); opacity: ${0.4 + t * 0.6};`;
-      },
+      // Full size and edge to edge with the Shard it replaces, so nothing shows between them.
+      css: (t, u) => `transform: translateX(${out ? -d * u * 100 : d * u * 100}%);`,
     };
   }
 </script>
