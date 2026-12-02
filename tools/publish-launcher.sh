@@ -5,7 +5,7 @@
 # usage: sh tools/publish-launcher.sh v0.16   (the version to open if the Pi can't be reached)
 set -e
 FALLBACK_TAG=${1:?usage: publish-launcher.sh vX.Y}
-REPO=${REPO:-neutro74/shroud}
+REPO=${REPO:-neutro74/veil}
 cd "$(dirname "$0")/.."
 DIR=build/launcher
 rm -rf "$DIR" && mkdir -p "$DIR"

@@ -25,7 +25,7 @@ relay moves encrypted bytes and sees only which hosts are reached. Search sugges
 relay, so the browser only ever talks to the CDN and the relay.
 
 ```
-cdn.staticdelivr.com/gh/<user>/shroud/<tag>/   index.html, sw.js, vendor/ (engines), cloak/ …
+cdn.staticdelivr.com/gh/<user>/veil/<tag>/   index.html, sw.js, vendor/ (engines), cloak/ …
             │
             └── wss://<relay>/wisp/?k=<key>   server/index.mjs on the Pi (shroud.service)
 ```
@@ -40,7 +40,7 @@ This builds with the relay address baked in (`tools/deploy-cdn.mjs`), pushes it 
 (StaticDelivr caches branches for days; tags are immutable), waits until the CDN serves it, and writes the version to
 `/var/lib/shroud/data/latest.json` on the Pi, served at `/wisp/latest`.
 
-**The permanent link** is `https://cdn.staticdelivr.com/gh/<user>/shroud/go/index.html`: a launcher page
+**The permanent link** is `https://cdn.staticdelivr.com/gh/<user>/veil/go/index.html`: a launcher page
 (`launcher/index.html`, published once with `tools/publish-launcher.sh`) that asks `/wisp/latest` for the newest
 version and opens it, or the last version it saw if the Pi doesn't answer. Copies of Shroud that are already open check
 the same address and offer to update (`src/lib/updates.js`).

@@ -6,7 +6,7 @@
 set -e
 TAG=${1:?usage: release.sh vX.Y}
 HOST=${PI_HOST:-homelab.local}
-REPO=${REPO:-neutro74/shroud}
+REPO=${REPO:-neutro74/veil}
 WISP=${WISP:-wss://homelab.tail40e4e3.ts.net/wisp/}
 cd "$(dirname "$0")/.."
 node tools/deploy-cdn.mjs --repo "$REPO" --wisp "$WISP" --tag "$TAG" >/dev/null

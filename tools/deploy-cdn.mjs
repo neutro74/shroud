@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
 );
-const repo = args.repo || 'neutro74/shroud';
+const repo = args.repo || 'neutro74/veil';
 const wisp = args.wisp || process.env.VITE_WISP || '';
 const tag = args.tag || '';
 if (!wisp) console.warn('deploy-cdn: no --wisp given; visitors will have to enter a relay in Settings > Engine');
