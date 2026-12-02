@@ -76,6 +76,24 @@
     line-height: 1.3;
     text-align: left;
   }
+  /* Lists in widgets that scroll get a small, quiet scrollbar. */
+  @supports not selector(::-webkit-scrollbar) {
+    .slot :global(.wg *) {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+    }
+  }
+  .slot :global(.wg *::-webkit-scrollbar) {
+    width: 4px;
+    height: 4px;
+  }
+  .slot :global(.wg *::-webkit-scrollbar-thumb) {
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--text) 22%, transparent);
+  }
+  .slot :global(.wg *::-webkit-scrollbar-track) {
+    background: transparent;
+  }
   .dots {
     position: absolute;
     top: 50%;

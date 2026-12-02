@@ -2,7 +2,7 @@
   // Weather: now (small), the next hours (medium), and the week with each day's range (large).
   import { wx, place, startWeather, iconOf, kindOf, LABEL, hours } from '../../../lib/weathernow.svelte.js';
   import { settings } from '../../../lib/state.svelte.js';
-  import { MapPin, Navigation } from '@lucide/svelte';
+  import { MapPin, Navigation, Cloud } from '@lucide/svelte';
 
   let { size } = $props();
   $effect(() => {
@@ -23,10 +23,13 @@
 </script>
 
 <div class="wg {size}">
-  {#if !p}
-    <div class="none"><MapPin size="1.4em" strokeWidth={1.6} /><span>{wx.lost ? 'Add a place in Weather' : 'Finding where you are…'}</span></div>
-  {:else if !d}
-    <div class="none"><span class="pl">{p.name}</span><span class="sk"></span></div>
+  {#if !p && wx.lost}
+    <div class="none"><MapPin size="1.4em" strokeWidth={1.6} /><span>Add a place in Weather</span></div>
+  {:else if !p || !d}
+    <div class="none">
+      <span class="throb"><i></i><Cloud size="1.5em" strokeWidth={1.5} /></span>
+      <span>{p ? p.name : 'Finding where you are'}</span>
+    </div>
   {:else}
     <div class="top">
       <div class="lft">
@@ -86,16 +89,35 @@
     color: var(--muted);
     text-align: center;
   }
-  .sk {
-    width: 50%;
-    height: calc(var(--k) * 30px);
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-    animation: pulse 1.4s ease-in-out infinite;
+  /* Loading: a cloud drifting inside a ring that turns. */
+  .throb {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: calc(var(--k) * 58px);
+    height: calc(var(--k) * 58px);
+    margin-bottom: calc(var(--k) * 4px);
+    color: var(--text);
   }
-  @keyframes pulse {
+  .throb i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 2px solid color-mix(in srgb, var(--text) 12%, transparent);
+    border-top-color: var(--text);
+    animation: spin 900ms linear infinite;
+  }
+  .throb :global(svg) {
+    animation: bob 1.8s ease-in-out infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+  @keyframes bob {
     50% {
-      opacity: 0.4;
+      transform: translateY(-3px);
     }
   }
   .top {

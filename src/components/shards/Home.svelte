@@ -9,9 +9,14 @@
   import { board, block, pack, fitSize, sizesFor, KINDS, SIZE_NAME, available } from '../../lib/home.svelte.js';
   import Block from '../home/Block.svelte';
   import Gallery from '../home/Gallery.svelte';
+  import Logo from '../Logo.svelte';
+  import { account } from '../../lib/account.svelte.js';
+  import { tick } from '../../lib/ticker.svelte.js';
   import { Plus, Minus, X, Check, Layers } from '@lucide/svelte';
 
   const b = board();
+  const hour = $derived(new Date(Math.floor(tick.t / 60000) * 60000).getHours());
+  const greeting = $derived(hour >= 5 && hour < 12 ? 'Good morning' : hour >= 12 && hour < 17 ? 'Good afternoon' : hour >= 17 && hour < 22 ? 'Good evening' : 'Good night');
   const blocks = $derived(b.blocks);
 
   /* ---------- fitting the board to the window ---------- */
@@ -236,6 +241,13 @@
     {/each}
   </div>
 
+  {#if !edit}
+    <header class="hello" in:fly={{ x: -12, duration: 500, easing: cubicOut }} out:fade={{ duration: 160 }}>
+      <span class="mark"><Logo size={22} /></span>
+      <h1>{greeting}{account.user ? `, ${account.user.display}` : ''}</h1>
+    </header>
+  {/if}
+
   {#if edit}
     <div class="ebar" transition:fly={{ y: -16, duration: 300, easing: cubicOut }}>
       <button class="pill" onclick={() => (adding = true)}><Plus size={16} strokeWidth={2.2} /> Add widget</button>
@@ -394,6 +406,35 @@
     box-shadow: 0 0 0 1px var(--line);
     font-size: 11px;
     font-weight: 650;
+  }
+  .hello {
+    position: absolute;
+    top: 18px;
+    left: 22px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    pointer-events: none;
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(16px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .hello h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
   }
   .ebar {
     position: absolute;

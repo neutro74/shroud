@@ -73,7 +73,6 @@
     padding: 0 calc(var(--k) * 6px) calc(var(--k) * 8px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: none;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 14px), transparent);
   }
   .it {
