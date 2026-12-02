@@ -29,6 +29,25 @@
     ];
   });
   const list = $derived(settings.widgets.filter((w) => WIDGETS[w.type]));
+  // A short window (not full screen, a small laptop) shrinks the whole board to fit, rather than cutting widgets off.
+  let home = $state();
+  let head = $state();
+  let k = $state(1);
+  function fitBoard() {
+    if (!home || !head) return;
+    const cs = getComputedStyle(home.firstElementChild);
+    const avail = home.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - head.offsetHeight - parseFloat(getComputedStyle(head).marginBottom);
+    const need = rows * 150 + (rows - 1) * 14;
+    k = Math.max(0.5, Math.min(1, avail / need));
+  }
+  $effect(() => {
+    rows;
+    if (!home) return;
+    const ro = new ResizeObserver(fitBoard);
+    ro.observe(home);
+    fitBoard();
+    return () => ro.disconnect();
+  });
   // How many rows the board needs, so they can share the screen's height instead of the page scrolling.
   const rows = $derived(Math.max(1, Math.ceil((list.reduce((n, w) => n + ({ s: 1, m: 2, l: 4 })[w.size], 0) + (edit ? 1 : 0)) / 4)));
   const hello = $derived.by(() => {
@@ -61,14 +80,14 @@
   }
 </script>
 
-<div class="home" class:edit>
+<div class="home" class:edit bind:this={home}>
   <div class="inner">
-    <header in:fly={{ y: 12, duration: 600, easing: cubicOut }}>
+    <header bind:this={head} in:fly={{ y: 12, duration: 600, easing: cubicOut }}>
       <h1>{hello}{account.user ? `, ${account.user.display}` : ''}</h1>
       <p>{new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</p>
     </header>
 
-    <div class="board" style:--rows={rows}>
+    <div class="board" style:--rows={rows} style:zoom={k < 1 ? k : null}>
       {#each list as w, i (w.id)}
         {@const def = WIDGETS[w.type]}
         <section
@@ -137,7 +156,8 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-height: 100%;
+    box-sizing: border-box;
+    height: 100%;
     max-width: 1060px;
     margin: 0 auto;
     padding: clamp(24px, 6vh, 64px) 32px clamp(56px, 9vh, 90px);
@@ -157,13 +177,29 @@
     color: var(--muted);
     font-size: 15px;
   }
+  @media (max-height: 760px) {
+    .inner {
+      padding-top: 18px;
+      padding-bottom: 46px;
+    }
+    h1 {
+      font-size: 30px;
+    }
+    header {
+      margin-bottom: 14px;
+    }
+    header p {
+      margin-top: 2px;
+      font-size: 13.5px;
+    }
+  }
   .board {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     flex: 1;
     min-height: 0;
     max-height: calc(var(--rows) * 236px + (var(--rows) - 1) * 14px);
-    grid-auto-rows: minmax(128px, 1fr);
+    grid-auto-rows: minmax(150px, 1fr);
     grid-auto-flow: dense;
     gap: 14px;
   }

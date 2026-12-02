@@ -10,6 +10,6 @@ import Clock from '../components/pages/Clock.svelte';
 import Translate from '../components/pages/Translate.svelte';
 import Discord from '../components/pages/Discord.svelte';
 import Music from '../components/pages/Music.svelte';
-import Study from '../components/pages/Study.svelte';
+import Draw from '../components/pages/Draw.svelte';
 
-export const VIEWS = { ai: AI, youtube: YouTube, music: Music, study: Study, notes: Notes, clock: Clock, translate: Translate, calculator: Calculator, weather: Weather, code: Code, html: Html, discord: Discord };
+export const VIEWS = { ai: AI, youtube: YouTube, music: Music, draw: Draw, notes: Notes, clock: Clock, translate: Translate, calculator: Calculator, weather: Weather, code: Code, html: Html, discord: Discord };
