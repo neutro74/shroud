@@ -1,4 +1,5 @@
 <script>
+  import { tip } from '../../lib/tooltip.js';
   // The Games Shard: GameBox's games and Garry's Mod (Garry's Web), with Steam's art. GameBox games open in
   // Veil's own player in a new tab, since their engines need a cross-origin isolated page of their own.
   // Games admins add by address play here, through the proxy.
@@ -126,7 +127,7 @@
           <p>{f.about}</p>
           <div class="ha">
             <button class="playb" onclick={() => play(f)}><Play size={16} fill="currentColor" /> Play</button>
-            {#if f.gweb}<button class="altb" onclick={() => window.open(GARRYS_WEB, '_blank')}>Garry’s Web <ArrowUpRight size={14} /></button>{/if}
+            {#if f.gweb}<button class="altb" onclick={() => window.open(GARRYS_WEB, '_blank')} use:tip={'Open Garry’s Web in a new tab'} aria-label="Open Garry’s Web"><ArrowUpRight size={18} strokeWidth={1.8} /></button>{/if}
             <span class="hm">{meta(f)}</span>
           </div>
         </div>
@@ -274,26 +275,26 @@
   .playb:active {
     transform: scale(0.96);
   }
+  /* Garry's Web itself: a quiet round button beside Play. */
   .altb {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    place-items: center;
+    width: 44px;
     height: 44px;
-    padding: 0 18px;
-    border-radius: 14px;
-    background: color-mix(in srgb, var(--text) 12%, transparent);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--text) 10%, transparent);
     backdrop-filter: blur(14px);
     color: var(--text);
-    font-weight: 600;
     transition:
       background var(--t),
       transform 260ms var(--spring);
   }
   .altb:hover {
-    background: color-mix(in srgb, var(--text) 20%, transparent);
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+    transform: scale(1.06);
   }
   .altb:active {
-    transform: scale(0.96);
+    transform: scale(0.94);
   }
   .hm {
     color: var(--muted);
