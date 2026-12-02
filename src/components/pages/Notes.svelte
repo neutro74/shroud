@@ -8,12 +8,18 @@
   import { tip } from '../../lib/tooltip.js';
   import AppShell from '../ui/AppShell.svelte';
   import { toast } from '../../lib/state.svelte.js';
-  import { notesDoc, newNote, sorted, titleOf, preview } from '../../lib/notes-app.svelte.js';
+  import { notesDoc, newNote, sorted, titleOf, preview, notesUi } from '../../lib/notes-app.svelte.js';
   import { complete } from '../../lib/aiquick.js';
   import { Plus, Search, Pin, PinOff, Trash2, Sparkles, X, StickyNote, Check, NotebookPen } from '@lucide/svelte';
 
   let q = $state('');
   let currentId = $state(null);
+  $effect(() => {
+    if (notesUi.open) {
+      currentId = notesUi.open;
+      notesUi.open = null;
+    }
+  });
   let body = $state();
   const all = $derived(sorted(notesDoc.data.notes));
   const shown = $derived(q.trim() ? all.filter((n) => (n.title + ' ' + n.body).toLowerCase().includes(q.trim().toLowerCase())) : all);

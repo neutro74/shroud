@@ -24,3 +24,6 @@ $effect.root(() => {
     old.data = {};
   });
 });
+
+// Asks the Notes app to show a note (Home's widget sets it; the app picks it up and clears it).
+export const notesUi = $state({ open: null });

@@ -22,7 +22,9 @@ export const DEFAULT_SETTINGS = {
   pageScrollbars: 'hidden',
   fullUrl: false,
   weather: { places: [], units: 'auto', current: 0 },
-  // The Home Shard's widgets, in order: type and size ('s' 1×1, 'm' 2×1, 'l' 2×2).
+  // Home's widget blocks (lib/home.svelte.js); null until Home first lays itself out.
+  board: null,
+  // The old Home's widgets, kept so a board can be made from them once.
   widgets: [
     { id: 'w1', type: 'clock', size: 'm' },
     { id: 'w2', type: 'weather', size: 's' },
