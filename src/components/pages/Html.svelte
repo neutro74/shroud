@@ -8,6 +8,8 @@
   import { toast } from '../../lib/state.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import Editor from '../ui/Editor.svelte';
+  import CodeAssist from '../ui/CodeAssist.svelte';
+  import { Sparkles, Wand2, Bug, Palette, BookOpen } from '@lucide/svelte';
   import { Plus, Trash2, Pencil, RotateCw, ExternalLink, Download, Columns2, Rows2, Maximize2, Minimize2, Terminal as TermIcon, X, PanelLeftClose, PanelLeft, ChevronDown } from '@lucide/svelte';
 
   // Plain starters: a dark page and readable text, nothing more.
@@ -123,6 +125,37 @@ requestAnimationFrame(frame);
   let side = $state(false);
   let consoleOpen = $state(false);
   let logs = $state([]);
+
+  /* ----- the assistant: it sees all three files and the console, and can rewrite any of them ----- */
+  let assist = $state(false);
+  let helper = $state();
+  const SYSTEM = `You are the assistant in Veil's HTML app, where someone builds a web page from three files (HTML, CSS, JS) with a live preview. The preview has no access to the network except normal web requests. Be brief. When you change the page, explain it in a sentence or two, then give the COMPLETE new contents of every file you changed, each in its own fenced block tagged html, css or js (the HTML file is only what goes inside <body>; the CSS and JS are separate files, so don't put <style> or <script> tags in the HTML). Leave out files you didn't change. Never use emoji.`;
+  function context() {
+    if (!p) return '';
+    const errs = logs.filter((l) => l.l === 'error' || l.l === 'warn').slice(-15).map((l) => `${l.l}: ${l.t}`).join('\n');
+    const fence = (k, v) => '```' + k + '\n' + v + '\n```';
+    return `The project "${p.name}":\n\n${fence('html', p.html)}\n\n${fence('css', p.css)}\n\n${fence('js', p.js)}` + (errs ? `\n\nThe preview's console shows:\n${errs}` : '');
+  }
+  function apply(answer) {
+    const re = /```(html|css|js|javascript)\n([\s\S]*?)```/g;
+    let m;
+    let n = 0;
+    while ((m = re.exec(answer))) {
+      const k = m[1] === 'javascript' ? 'js' : m[1];
+      p[k] = m[2].replace(/\n?$/, '\n');
+      n++;
+    }
+    if (!n) throw new Error('No HTML, CSS or JS in that answer.');
+    p.updated = Date.now();
+    rerun();
+    toast(`Updated ${n} file${n > 1 ? 's' : ''}`, { icon: 'check' });
+  }
+  const ACTIONS = [
+    { label: 'Build a page from a description', icon: Wand2, prompt: () => 'Ask me (in one short question) what page I want built.' },
+    { label: 'Fix the errors', icon: Bug, prompt: () => 'Fix the errors in this page (see the console), and anything else broken.' },
+    { label: 'Make it look better', icon: Palette, prompt: () => 'Restyle this page so it looks polished and modern, keeping the content and behaviour.' },
+    { label: 'Explain how it works', icon: BookOpen, prompt: () => 'Explain how this page works, file by file, for someone learning.' },
+  ];
   let picking = $state(false);
   let renaming = $state(null);
   let srcdoc = $state('');
@@ -255,6 +288,7 @@ requestAnimationFrame(frame);
       <span class="sep"></span>
       <button class="icon-btn" use:tip={'Open in a new window'} onclick={openWindow}><ExternalLink size={15} /></button>
       <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
+      <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
     </header>
 
     <div class="panes" class:stack={layout === 'stack'}>
@@ -299,6 +333,9 @@ requestAnimationFrame(frame);
       </div>
     </div>
   </section>
+  {#if assist}
+    <CodeAssist bind:this={helper} system={SYSTEM} {context} {apply} actions={ACTIONS} placeholder="Describe a page, or a change to this one" onclose={() => (assist = false)} />
+  {/if}
 </div>
 
 <style>
@@ -609,5 +646,24 @@ requestAnimationFrame(frame);
   }
   .ll.empty {
     color: var(--faint);
+  }
+  .aib {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    margin-left: 6px;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-weight: 550;
+    transition:
+      background var(--t),
+      color var(--t);
+  }
+  .aib:hover,
+  .aib.on {
+    background: var(--hover);
+    color: var(--text);
   }
 </style>

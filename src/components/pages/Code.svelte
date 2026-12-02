@@ -10,7 +10,9 @@
   import { tip } from '../../lib/tooltip.js';
   import Editor from '../ui/Editor.svelte';
   import Terminal from '../ui/Terminal.svelte';
-  import { Play, Square, Plus, Trash2, Pencil, FileCode2, Eraser, Download, PanelLeftClose, PanelLeft } from '@lucide/svelte';
+  import CodeAssist from '../ui/CodeAssist.svelte';
+  import { codeFrom } from '../../lib/aiquick.js';
+  import { Play, Square, Plus, Trash2, Pencil, FileCode2, Eraser, Download, PanelLeftClose, PanelLeft, Sparkles, BookOpen, Bug, MessageSquareCode, Gauge } from '@lucide/svelte';
 
   const LANGS = {
     python: { name: 'Python', ext: 'py', editor: 'python', start: 'name = input("What\'s your name? ")\nprint(f"Hello, {name}!")\n\n# numpy, pandas, matplotlib, scipy and sympy are installed.\nimport matplotlib.pyplot as plt\nplt.plot([1, 4, 2, 5, 3])\nplt.title("A plot")\nplt.show()\n' },
@@ -118,6 +120,45 @@
     addEventListener('pointermove', move);
     addEventListener('pointerup', up);
   }
+  /* ----- the assistant ----- */
+  let assist = $state(false);
+  let helper = $state();
+  const FENCE = { python: 'python', javascript: 'javascript', c: 'c', cpp: 'cpp' };
+  const output = () => chunks.filter((c) => c.s !== 'img').map((c) => (c.s === 'in' ? '> ' + c.d : c.d)).join('').slice(-3000);
+  const failed = $derived(!!result && result.code !== 0 && !result.timeout);
+  const SYSTEM = `You are the coding assistant in Veil's Code app, where programs run in a sandbox with no internet access (Python has numpy, pandas, matplotlib, scipy, sympy and seaborn). Be brief and clear. When you change the code, explain the change in a sentence or two, then give the COMPLETE updated file in a single fenced code block tagged with its language. Never use emoji.`;
+  function context() {
+    if (!file) return '';
+    const out = output();
+    return `The open file is ${file.name} (${LANGS[file.lang].name}):
+\`\`\`${FENCE[file.lang]}
+${file.code}
+\`\`\`` + (out ? `
+
+The last run printed:
+\`\`\`
+${out}
+\`\`\`` + (result ? `
+It exited with code ${result.code}${result.compile ? ' (it did not compile)' : ''}.` : '') : '');
+  }
+  function apply(answer) {
+    const code = codeFrom(answer, FENCE[file.lang]);
+    if (!code.trim()) throw new Error('No code in that answer.');
+    setCode(code.endsWith('\n') ? code : code + '\n');
+    toast('Code updated', { icon: 'check' });
+  }
+  const ACTIONS = [
+    { label: 'Explain this code', icon: BookOpen, prompt: () => 'Explain what this code does, step by step, for someone learning.' },
+    { label: 'Fix the error', icon: Bug, prompt: () => 'Find and fix the bug or error in this code (use the last run\'s output if there is one).' },
+    { label: 'Add comments', icon: MessageSquareCode, prompt: () => 'Add clear comments to this code without changing what it does.' },
+    { label: 'Make it better', icon: Gauge, prompt: () => 'Improve this code: make it cleaner, clearer and more efficient, keeping what it does.' },
+  ];
+  async function fixWithAssist() {
+    assist = true;
+    await new Promise((r) => setTimeout(r, 50));
+    helper?.ask('My program failed. Fix it.', { label: 'Fix the error' });
+  }
+
   const secs = (ms) => (ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(2)} s`);
 </script>
 
@@ -171,6 +212,7 @@
       </select>
       <span class="grow"></span>
       <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
+      <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
       <button class="runb" class:stop={runId} onclick={run} use:tip={{ label: runId ? 'Stop' : 'Run', keys: 'Ctrl+Enter' }}>
         {#key !!runId}
           <span in:fly={{ y: 6, duration: 180 }}>{#if runId}<Square size={13} fill="currentColor" /> Stop{:else}<Play size={14} fill="currentColor" /> Run{/if}</span>
@@ -196,6 +238,7 @@
           </span>
         {/if}
         <span class="grow"></span>
+        {#if failed}<button class="fixb" onclick={fixWithAssist} in:fade><Sparkles size={13} /> Fix with assistant</button>{/if}
         <button class="icon-btn" use:tip={'Clear'} onclick={() => ((chunks = []), (result = null))}><Eraser size={14} /></button>
       </div>
       <div class="tb">
@@ -207,6 +250,9 @@
       </div>
     </div>
   </section>
+  {#if assist}
+    <CodeAssist bind:this={helper} system={SYSTEM} {context} {apply} actions={ACTIONS} onclose={() => (assist = false)} />
+  {/if}
 </div>
 
 <style>
@@ -225,8 +271,7 @@
     flex: none;
     display: flex;
     flex-direction: column;
-    background: var(--chrome-solid);
-    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 2.5%, transparent);
   }
   .fh {
     display: flex;
@@ -487,5 +532,31 @@
     border: 1px solid var(--line);
     font-family: var(--mono);
     font-size: 11px;
+  }
+  .aib,
+  .fixb {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-weight: 550;
+    transition:
+      background var(--t),
+      color var(--t);
+  }
+  .aib:hover,
+  .aib.on {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .fixb {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+    background: var(--text);
+    color: var(--bg);
   }
 </style>
