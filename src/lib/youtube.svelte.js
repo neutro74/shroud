@@ -31,6 +31,7 @@ function base() {
 }
 export const thumb = (id, size = 'mqdefault') => `${base()}yti/${id}/${size}.jpg`;
 export const pic = (url) => (url ? `${base()}yti/u?${encodeURIComponent(url.startsWith('//') ? 'https:' + url : url)}` : null);
+export const audioOf = (id) => `${base()}yt/${encodeURIComponent(getKey())}/${id}/audio`;
 export const stream = (id, itag) => `${base()}yt/${encodeURIComponent(getKey())}/${id}/${itag}`;
 export const download = (id, q) => `${base()}yt/${encodeURIComponent(getKey())}/${id}/download?q=${q}`;
 

@@ -8,5 +8,8 @@ import YouTube from '../components/pages/YouTube.svelte';
 import Notes from '../components/pages/Notes.svelte';
 import Clock from '../components/pages/Clock.svelte';
 import Translate from '../components/pages/Translate.svelte';
+import Discord from '../components/pages/Discord.svelte';
+import Music from '../components/pages/Music.svelte';
+import Study from '../components/pages/Study.svelte';
 
-export const VIEWS = { ai: AI, youtube: YouTube, notes: Notes, clock: Clock, translate: Translate, calculator: Calculator, weather: Weather, code: Code, html: Html };
+export const VIEWS = { ai: AI, youtube: YouTube, music: Music, study: Study, notes: Notes, clock: Clock, translate: Translate, calculator: Calculator, weather: Weather, code: Code, html: Html, discord: Discord };

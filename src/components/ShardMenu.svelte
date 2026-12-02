@@ -21,6 +21,10 @@
   import { notes, center } from '../lib/notes.svelte.js';
   import { Bell } from '@lucide/svelte';
   import QuickAsk from './QuickAsk.svelte';
+  import { mus, current as nowSong, toggle as playPause, next as nextSong, prev as prevSong, cover, byline } from '../lib/music.svelte.js';
+  import { discord } from '../lib/discord.svelte.js';
+  import { ytimg } from '../lib/youtube.svelte.js';
+  import { Play, Pause, SkipBack, SkipForward } from '@lucide/svelte';
 
   let open = $state(false);
   const unreadNotes = $derived(notes.list.filter((n) => !n.read).length);
@@ -121,9 +125,23 @@
             <s.icon size={26} strokeWidth={1.5} />
             <span>{s.label}</span>
             {#if s.id === 'chat' && alerts}<i class="badge" in:scale>{alerts > 9 ? '9+' : alerts}</i>{/if}
+            {#if s.id === 'apps' && discord.unread}<i class="badge" in:scale use:tip={'Unread in Discord'}>{discord.unread > 9 ? '9+' : discord.unread}</i>{/if}
           </button>
         {/each}
       </div>
+      {#if nowSong()}
+        {@const song = nowSong()}
+        <div class="np" in:fly={{ y: 8, duration: 300, delay: 120, easing: cubicOut }}>
+          <button class="npi" onclick={() => ((open = false), openApp('music'))} use:tip={'Open Music'}>
+            {#key song.id}<img use:ytimg src={cover(song, 120)} alt="" in:fade={{ duration: 250 }} />{/key}
+            <span><b>{song.title}</b><em>{byline(song)}</em></span>
+          </button>
+          <button class="ib sm" onclick={prevSong} use:tip={'Previous'}><SkipBack size={15} fill="currentColor" /></button>
+          <button class="ib sm pp" onclick={playPause} aria-label={mus.playing ? 'Pause' : 'Play'}>{#if mus.playing}<Pause size={15} fill="currentColor" />{:else}<Play size={15} fill="currentColor" />{/if}</button>
+          <button class="ib sm" onclick={() => nextSong()} use:tip={'Next'}><SkipForward size={15} fill="currentColor" /></button>
+          <span class="npbar"><i style:width="{mus.duration ? (mus.time / mus.duration) * 100 : 0}%"></i></span>
+        </div>
+      {/if}
       <!-- One centred row: quick actions, or (from your picture) your status, profile and sign out. -->
       <div class="row-wrap">
         {#if you && me}
@@ -329,6 +347,74 @@
   }
   .bell {
     position: relative;
+  }
+  .np {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: 8px;
+    padding: 6px 6px 8px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    overflow: hidden;
+  }
+  .npi {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+  }
+  .npi img {
+    flex: none;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  .npi span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .npi b,
+  .npi em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .npi b {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .npi em {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .ib.sm {
+    width: 34px;
+    height: 34px;
+  }
+  .ib.pp {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .npbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .npbar i {
+    display: block;
+    height: 100%;
+    background: var(--text);
+    transition: width 300ms linear;
   }
   .nb {
     position: absolute;

@@ -9,6 +9,8 @@
   import { VIEWS } from '../../lib/apps.js';
   import { tip } from '../../lib/tooltip.js';
   import { ChevronLeft, Search, X } from '@lucide/svelte';
+  import { discord } from '../../lib/discord.svelte.js';
+  import DiscordFrame from '../DiscordFrame.svelte';
 
   const list = $derived(Object.entries(APPS).filter(([id, a]) => VIEWS[id] && (!a.feature || account.features?.[a.feature] !== false)));
   let q = $state('');
@@ -50,8 +52,13 @@
 
 <svelte:window onkeydown={onKey} />
 
+<!-- Discord, once opened, stays loaded under everything and shows through its (see-through) app screen. -->
+{#if discord.opened}
+  <div class="keep" class:shown={current === 'discord'}><DiscordFrame /></div>
+{/if}
+
 {#if View}
-  <div class="app" in:grow out:grow={{ out: true }}>
+  <div class="app" class:see={current === 'discord'} in:grow out:grow={{ out: true }}>
     <!-- Back to the apps: a small tab on the left edge, faint until the pointer comes near. -->
     <div class="edge-back">
       <button onclick={() => (ui.app = null)} use:tip={{ label: 'All apps', side: 'right' }}><ChevronLeft size={16} strokeWidth={2} /></button>
@@ -87,7 +94,7 @@
         <div class="grid">
           {#each shown as [id, a], i (id)}
             <button class="tile" style:--i={i} onclick={(e) => launch(id, e)} use:tip={{ label: a.desc, delay: 700 }}>
-              <span class="icon"><a.icon size={30} strokeWidth={1.5} /></span>
+              <span class="icon"><a.icon size={30} strokeWidth={1.5} />{#if id === 'discord' && discord.unread}<i class="badge" in:fade>{discord.unread > 99 ? '99+' : discord.unread}</i>{/if}</span>
               <b>{a.title}</b>
             </button>
           {:else}
@@ -213,6 +220,7 @@
   }
   /* The app icon: a soft-lit monochrome tile with a line glyph. */
   .icon {
+    position: relative;
     display: grid;
     place-items: center;
     width: 76px;
@@ -234,6 +242,21 @@
     height: 44px;
     border-radius: 14px;
     flex: none;
+  }
+  .badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 99px;
+    background: var(--text);
+    color: var(--bg);
+    font: 700 11px/20px var(--font);
+    font-style: normal;
+    text-align: center;
+    box-shadow: 0 0 0 3px var(--bg);
   }
   .tile:hover .icon {
     transform: translateY(-4px) scale(1.05);
@@ -263,8 +286,37 @@
   .app {
     position: absolute;
     inset: 0;
+    z-index: 2;
     overflow: hidden;
     background: var(--bg);
+  }
+  .app.see {
+    background: none;
+    pointer-events: none;
+  }
+  .app.see .edge-back {
+    pointer-events: auto;
+  }
+  .keep {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.97);
+    transition:
+      opacity 420ms var(--ease),
+      transform 520ms var(--ease),
+      visibility 0s 520ms;
+  }
+  .keep.shown {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition:
+      opacity 420ms var(--ease),
+      transform 520ms var(--ease),
+      visibility 0s;
   }
   .edge-back {
     position: absolute;

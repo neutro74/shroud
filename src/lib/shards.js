@@ -1,6 +1,7 @@
 // Veil's Shards: Home, Browser, Chat, Games, Apps and Settings, switched from the menu that slides up from
 // the bottom edge (ShardMenu.svelte). They are not tabs; the browser keeps running while another Shard shows.
-import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, Settings2, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft, NotebookPen, AlarmClock, Languages } from '@lucide/svelte';
+import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, Settings2, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft, NotebookPen, AlarmClock, Languages, Music2, GraduationCap } from '@lucide/svelte';
+import DiscordGlyph from '../components/icons/DiscordGlyph.svelte';
 import { ui } from './state.svelte.js';
 
 export const SHARDS = [
@@ -17,6 +18,8 @@ export const ORDER = SHARDS.map((s) => s.id);
 export const APPS = {
   ai: { title: 'Assistant', icon: Sparkles, desc: 'Ask anything; it remembers you', feature: 'assistant' },
   youtube: { title: 'YouTube', icon: TvMinimalPlay, desc: 'Watch, save and download', feature: 'youtube' },
+  music: { title: 'Music', icon: Music2, desc: 'Any song, album or artist, with lyrics and radio', feature: 'youtube' },
+  study: { title: 'Study', icon: GraduationCap, desc: 'Flashcards and quizzes, written for you' },
   notes: { title: 'Notes', icon: NotebookPen, desc: 'Write things down; it keeps them for you' },
   clock: { title: 'Clock', icon: AlarmClock, desc: 'World clocks, alarms, timers and a stopwatch' },
   translate: { title: 'Translate', icon: Languages, desc: 'Between more than 30 languages' },
@@ -24,6 +27,7 @@ export const APPS = {
   weather: { title: 'Weather', icon: CloudSun, desc: 'Forecasts anywhere' },
   code: { title: 'Code', icon: SquareTerminal, desc: 'Run Python, JavaScript, C and C++' },
   html: { title: 'HTML', icon: PanelsTopLeft, desc: 'Build pages with a live preview' },
+  discord: { title: 'Discord', icon: DiscordGlyph, desc: 'Your servers, friends and calls, through Veil' },
 };
 
 // section: a part of the Shard to show (a Settings section, say).

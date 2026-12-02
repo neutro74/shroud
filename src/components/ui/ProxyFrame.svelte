@@ -4,8 +4,7 @@
   import { settings } from '../../lib/state.svelte.js';
   import { prepare, attach } from '../../lib/engines.js';
 
-  let { url, onload = null, reloadKey = 0 } = $props();
-  let iframe = $state();
+  let { url, onload = null, reloadKey = 0, iframe = $bindable(), title = 'Game', allow = 'fullscreen; autoplay; gamepad; pointer-lock; clipboard-write' } = $props();
   let handle = null;
   let error = $state('');
 
@@ -25,7 +24,7 @@
 </script>
 
 {#if error}<div class="err">{error}</div>{/if}
-<iframe bind:this={iframe} title="Game" allow="fullscreen; autoplay; gamepad; pointer-lock; clipboard-write" allowfullscreen onload={() => onload?.()}></iframe>
+<iframe bind:this={iframe} {title} {allow} allowfullscreen onload={() => onload?.()}></iframe>
 
 <style>
   iframe {
