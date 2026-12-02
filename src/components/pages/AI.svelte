@@ -187,8 +187,7 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px 10px 10px;
-    background: var(--chrome-solid);
-    border-right: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 2.5%, transparent);
   }
   .top {
     display: flex;

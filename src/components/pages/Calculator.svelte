@@ -184,34 +184,33 @@
 </div>
 
 <style>
+  /* Full height and flush: the keypad and its display on the left, history on the right. No cards. */
   .calc {
     position: absolute;
     inset: 0;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 22px;
-    padding: 32px 24px;
     background: var(--bg);
   }
   .seg {
-    position: relative;
+    position: absolute;
+    top: 18px;
+    left: calc((100% - 300px) / 2);
+    translate: -50% 0;
+    z-index: 2;
     display: grid;
     grid-template-columns: 1fr 1fr;
     padding: 3px;
     border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
   }
   .seg button {
     position: relative;
     z-index: 1;
-    height: 32px;
-    padding: 0 22px;
+    height: 30px;
+    padding: 0 20px;
     border-radius: 9px;
     color: var(--muted);
     font-weight: 550;
+    font-size: 13px;
     transition: color var(--t);
   }
   .seg button.on {
@@ -224,23 +223,27 @@
     left: 3px;
     width: calc(50% - 3px);
     border-radius: 9px;
-    background: var(--raised);
+    background: color-mix(in srgb, var(--text) 11%, transparent);
     transition: transform 340ms var(--glide);
   }
   .thumb.right {
     transform: translateX(100%);
   }
   .wrap {
-    display: flex;
-    gap: 16px;
-    align-items: stretch;
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-columns: 1fr 300px;
   }
   .pad {
-    padding: 16px;
-    border-radius: 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.7);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 70px 32px 40px;
+    min-height: 0;
   }
   .display {
     position: relative;
@@ -248,59 +251,61 @@
     flex-direction: column;
     align-items: flex-end;
     justify-content: flex-end;
-    min-height: 118px;
-    padding: 14px 16px;
-    margin-bottom: 14px;
-    border-radius: 16px;
-    background: var(--bg);
-    overflow: hidden;
+    flex: 1;
+    min-height: 150px;
+    padding: 0 6px 22px;
   }
   .flags {
     position: absolute;
-    top: 10px;
-    left: 12px;
+    bottom: 30px;
+    left: 6px;
     display: flex;
-    gap: 4px;
+    gap: 6px;
   }
   .flags button {
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    height: 24px;
+    padding: 0 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0.04em;
     color: var(--faint);
-    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    transition:
+      color var(--t),
+      background var(--t);
   }
   .flags button.on {
     color: var(--text);
-    background: var(--surface2);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
   }
   .expr {
     max-width: 100%;
-    font-size: 34px;
+    font-size: clamp(40px, 7vw, 72px);
     font-weight: 300;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-    word-break: break-all;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
     text-align: right;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
   }
   .expr.shake {
-    animation: shake 360ms var(--ease);
+    animation: shake 380ms var(--ease);
   }
   @keyframes shake {
-    25% {
+    20%,
+    60% {
       transform: translateX(-6px);
     }
-    50% {
-      transform: translateX(5px);
-    }
-    75% {
-      transform: translateX(-3px);
+    40%,
+    80% {
+      transform: translateX(6px);
     }
   }
   .res {
-    height: 22px;
-    font-size: 17px;
+    height: 30px;
+    margin-top: 6px;
+    font-size: 22px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -308,135 +313,162 @@
     display: flex;
     gap: 10px;
   }
-  .sk,
+  .sk {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    flex: 4;
+  }
   .bk {
     display: grid;
-    grid-template-columns: repeat(4, 62px);
-    gap: 8px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    flex: 4;
+  }
+  .keys.sci .bk {
+    flex: 4;
   }
   .k {
-    height: 56px;
-    border-radius: 16px;
-    background: var(--surface2);
-    font-size: 19px;
+    height: clamp(48px, 8.5vh, 68px);
+    border-radius: 18px;
+    font-size: 21px;
     font-weight: 450;
-    display: grid;
-    place-items: center;
+    color: var(--text);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     transition:
-      background var(--t-fast),
-      transform 180ms var(--spring),
-      filter var(--t-fast);
+      background 160ms,
+      transform 200ms var(--spring);
   }
   .k:hover {
-    background: var(--raised);
+    background: color-mix(in srgb, var(--text) 10%, transparent);
   }
   .k:active,
   .k.down {
-    transform: scale(0.9);
-    filter: brightness(1.2);
+    transform: scale(0.94);
+    background: color-mix(in srgb, var(--text) 16%, transparent);
   }
   .k.s {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--muted);
-    background: color-mix(in srgb, var(--surface2) 60%, transparent);
+    background: transparent;
+  }
+  .k.s:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text);
   }
   .k.fn {
     color: var(--muted);
   }
   .k.op {
-    background: color-mix(in srgb, var(--text) 12%, var(--surface2));
-    font-size: 22px;
+    background: color-mix(in srgb, var(--text) 13%, transparent);
+    font-size: 24px;
   }
   .k.eq {
     background: var(--text);
     color: var(--bg);
-    font-size: 24px;
+    font-size: 26px;
+  }
+  .k.eq:hover {
+    background: color-mix(in srgb, var(--text) 88%, var(--bg));
   }
   .hist {
-    width: 240px;
     display: flex;
     flex-direction: column;
-    padding: 14px;
-    border-radius: 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    min-height: 0;
+    padding: 20px 14px 14px;
+    background: color-mix(in srgb, var(--text) 2.5%, transparent);
   }
   .hist h4 {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin: 2px 4px 10px;
-    font-size: 13px;
-    color: var(--muted);
+    gap: 8px;
+    margin: 0 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--faint);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
   }
   .hist h4 button {
     margin-left: auto;
     display: grid;
     place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
     color: var(--faint);
   }
   .hist h4 button:hover {
     background: var(--hover);
-    color: #ff8f8f;
+    color: var(--text);
   }
   .hl {
     flex: 1;
     overflow-y: auto;
-    min-height: 0;
-    max-height: 430px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .hi {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    width: 100%;
-    padding: 8px 10px;
-    border-radius: 10px;
-    font-variant-numeric: tabular-nums;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    text-align: right;
+    transition: background var(--t);
   }
   .hi:hover {
     background: var(--hover);
   }
   .hi span {
+    font-size: 13px;
     color: var(--muted);
-    font-size: 12.5px;
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
   .hi b {
-    font-size: 17px;
-    font-weight: 550;
+    font-size: 19px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
   }
   .hist p {
-    margin: 8px 4px;
+    margin: 30px 10px;
+    text-align: center;
+    font-size: 13px;
     color: var(--faint);
-    font-size: 12.5px;
   }
   .conv {
-    width: min(720px, 100%);
+    position: absolute;
+    inset: 0;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    align-items: center;
+    justify-content: center;
+    gap: 34px;
+    padding: 70px 32px 40px;
   }
   .groups {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
     justify-content: center;
+    gap: 6px;
+    max-width: 720px;
   }
   .groups button {
     height: 32px;
-    padding: 0 13px;
+    padding: 0 14px;
     border-radius: 99px;
-    background: var(--surface);
-    border: 1px solid var(--line);
     color: var(--muted);
-    font-weight: 500;
+    font-weight: 550;
+    font-size: 13px;
     transition:
-      background var(--t-fast),
-      color var(--t-fast);
+      background var(--t),
+      color var(--t);
+  }
+  .groups button:hover {
+    color: var(--text);
+    background: var(--hover);
   }
   .groups button.on {
     background: var(--text);
@@ -445,57 +477,75 @@
   .cbox {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 18px;
-    border-radius: 24px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    gap: 18px;
+    width: min(760px, 100%);
   }
   .side {
     flex: 1;
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .num {
-    height: 64px;
-    padding: 0 16px;
-    border-radius: 14px;
-    background: var(--bg);
-    border: 1px solid var(--line);
+    width: 100%;
+    height: 84px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 20px;
     outline: none;
-    font-size: 28px;
-    font-weight: 350;
-    font-variant-numeric: tabular-nums;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
     color: var(--text);
+    font: 300 40px/84px var(--font);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: box-shadow var(--t);
+  }
+  input.num:focus {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 25%, transparent);
   }
   .num.out {
-    color: var(--text);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   select {
-    height: 38px;
-    padding: 0 10px;
-    border-radius: 10px;
-    background: var(--surface2);
-    border: 1px solid var(--line);
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 0;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text);
+    font: inherit;
   }
   .swap {
     display: grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
-    flex: none;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 50px;
     border-radius: 50%;
-    background: var(--surface2);
-    border: 1px solid var(--line);
-    transition: transform 380ms var(--spring);
+    color: var(--muted);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    transition:
+      transform 360ms var(--spring),
+      color var(--t);
   }
   .swap:hover {
+    color: var(--text);
     transform: rotate(180deg);
+  }
+  @media (max-width: 860px) {
+    .wrap {
+      grid-template-columns: 1fr;
+    }
+    .hist {
+      display: none;
+    }
+    .seg {
+      left: 50%;
+    }
   }
 </style>

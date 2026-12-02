@@ -1,6 +1,6 @@
 // Veil's Shards: Home, Browser, Chat, Games, Apps and Settings, switched from the menu that slides up from
 // the bottom edge (ShardMenu.svelte). They are not tabs; the browser keeps running while another Shard shows.
-import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, Settings2, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft } from '@lucide/svelte';
+import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, Settings2, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft, NotebookPen } from '@lucide/svelte';
 import { ui } from './state.svelte.js';
 
 export const SHARDS = [
@@ -17,6 +17,7 @@ export const ORDER = SHARDS.map((s) => s.id);
 export const APPS = {
   ai: { title: 'Assistant', icon: Sparkles, desc: 'Ask anything; it remembers you', feature: 'assistant' },
   youtube: { title: 'YouTube', icon: TvMinimalPlay, desc: 'Watch, save and download', feature: 'youtube' },
+  notes: { title: 'Notes', icon: NotebookPen, desc: 'Write things down; it keeps them for you' },
   calculator: { title: 'Calculator', icon: Calculator, desc: 'Scientific, with a converter' },
   weather: { title: 'Weather', icon: CloudSun, desc: 'Forecasts anywhere' },
   code: { title: 'Code', icon: SquareTerminal, desc: 'Run Python, JavaScript, C and C++' },

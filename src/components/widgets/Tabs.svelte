@@ -1,29 +1,34 @@
 <script>
-  import { session } from '../../lib/state.svelte.js';
-  import { activate } from '../../lib/tabs.svelte.js';
+  // Jump back in: your open tabs, or the pages you visited last when none are open.
+  import { session, history } from '../../lib/state.svelte.js';
+  import { activate, newTab } from '../../lib/tabs.svelte.js';
   import { go } from '../../lib/shards.js';
   import { isInternal } from '../../lib/pages.js';
   import { displayUrl } from '../../lib/url.js';
   import Favicon from '../ui/Favicon.svelte';
-  import { Globe } from '@lucide/svelte';
+  import { Globe, Plus } from '@lucide/svelte';
 
   let { size } = $props();
-  const tabs = $derived(session.tabs.filter((t) => !isInternal(t.url)).slice(0, size === 'l' ? 8 : size === 'm' ? 4 : 3));
-  function open(t) {
-    activate(t.id);
-    go('browse');
-  }
+  const max = $derived(size === 'l' ? 8 : size === 'm' ? 3 : 2);
+  const tabs = $derived(session.tabs.filter((t) => !isInternal(t.url)));
+  const past = $derived.by(() => {
+    const seen = new Set();
+    return (history.items ?? []).filter((h) => h.url && !isInternal(h.url) && !seen.has(h.url) && seen.add(h.url));
+  });
+  const rows = $derived(tabs.length ? tabs.slice(0, max).map((t) => ({ key: t.id, url: t.url, title: t.title, run: () => (activate(t.id), go('browse')) })) : past.slice(0, max).map((h) => ({ key: h.url, url: h.url, title: h.title, run: () => (newTab(h.url), go('browse')) })));
 </script>
 
 <div class="tw">
-  <div class="head"><Globe size={15} strokeWidth={1.7} /> Jump back in</div>
-  {#each tabs as t (t.id)}
-    <button class="it" onclick={() => open(t)}>
-      <Favicon url={t.url} size={16} />
-      <span>{t.title || displayUrl(t.url)}</span>
+  <div class="head"><Globe size={15} strokeWidth={1.7} /> {tabs.length ? 'Open tabs' : 'Jump back in'}
+    <button class="nt" onclick={() => (newTab(), go('browse'))} aria-label="New tab"><Plus size={14} /></button>
+  </div>
+  {#each rows as r (r.key)}
+    <button class="it" onclick={r.run}>
+      <Favicon url={r.url} size={16} />
+      <span class="tt"><b>{r.title || displayUrl(r.url)}</b>{#if size !== 's'}<em>{displayUrl(r.url).split('/')[0]}</em>{/if}</span>
     </button>
   {:else}
-    <button class="quiet" onclick={() => go('browse')}>No open tabs</button>
+    <button class="quiet" onclick={() => (newTab(), go('browse'))}>Open a new tab</button>
   {/each}
 </div>
 
@@ -60,6 +65,35 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .tt {
+    display: flex;
+    flex-direction: column;
+  }
+  .tt b {
+    font-weight: 550;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tt em {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--faint);
+  }
+  .nt {
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    color: var(--faint);
+  }
+  .nt:hover {
+    background: var(--hover);
+    color: var(--text);
   }
   .quiet {
     flex: 1;

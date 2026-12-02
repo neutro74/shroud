@@ -1,0 +1,10 @@
+// The app screens, by id (titles, icons and descriptions are in shards.js).
+import AI from '../components/pages/AI.svelte';
+import Calculator from '../components/pages/Calculator.svelte';
+import Weather from '../components/pages/Weather.svelte';
+import Code from '../components/pages/Code.svelte';
+import Html from '../components/pages/Html.svelte';
+import YouTube from '../components/pages/YouTube.svelte';
+import Notes from '../components/pages/Notes.svelte';
+
+export const VIEWS = { ai: AI, youtube: YouTube, notes: Notes, calculator: Calculator, weather: Weather, code: Code, html: Html };

@@ -70,6 +70,12 @@
     newTab(a.dataset.link);
   }
 
+  function greeting() {
+    const h = new Date().getHours();
+    const name = settings.ai.persona?.name?.trim();
+    const part = h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+    return name ? `${part}, ${name}` : `${part}. What's on your mind?`;
+  }
   const secs = (ms) => Math.max(1, Math.round(ms / 1000));
   const answerOf = (it) => it.parts.filter((p) => p.kind === 'text').map((p) => p.text).join('\n\n');
   const waiting = (it) => !it.done && (!it.parts.length || it.parts[it.parts.length - 1].kind === 'step' && it.parts[it.parts.length - 1].status !== 'run');
@@ -105,7 +111,7 @@
     {#if !chat.items.length}
       <div class="empty" in:fade={{ duration: 300 }}>
         <span class="orb"><Sparkles size={22} strokeWidth={1.6} /></span>
-        <h3>Ask anything</h3>
+        <h3>{page ? greeting() : 'Ask anything'}</h3>
         <p>{settings.ai.browse ? 'It can read your current page, search, and click around your tabs for you.' : 'Browser control is off in settings.'}</p>
         <div class="ideas">
           {#each IDEAS as idea, i (idea)}
@@ -187,19 +193,81 @@
     height: 100%;
     min-height: 0;
   }
-  /* The full page: one centred column, a little roomier. */
+  /* The full page: one centred column, larger type, a roomy composer and suggestion cards. */
   .page .log {
-    padding: 28px max(24px, calc((100% - 760px) / 2)) 24px;
-    gap: 18px;
+    padding: 28px max(28px, calc((100% - 760px) / 2)) 24px;
+    gap: 22px;
+    font-size: 15px;
+  }
+  .page .u {
+    font-size: 15px;
+    padding: 11px 16px;
+    border-radius: 20px 20px 6px 20px;
+    box-shadow: none;
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  .page :global(.md) {
+    font-size: 15px;
+    line-height: 1.7;
   }
   .page .composer {
-    width: min(760px, calc(100% - 48px));
-    margin-left: auto;
-    margin-right: auto;
-    margin-bottom: 22px;
+    width: min(760px, calc(100% - 56px));
+    margin: 0 auto 26px;
+    padding: 12px 12px 12px 20px;
+    border-radius: 24px;
+    border: 0;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.9);
+  }
+  .page .composer:focus-within {
+    background: color-mix(in srgb, var(--text) 8%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent),
+      0 20px 50px -30px rgba(0, 0, 0, 0.9);
+  }
+  .page textarea {
+    font-size: 15px;
+    padding: 7px 0;
+  }
+  .page .go {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+  }
+  .page .empty {
+    gap: 10px;
+    padding-bottom: 8vh;
+  }
+  .page .orb {
+    width: 60px;
+    height: 60px;
+    border-radius: 20px;
   }
   .page .empty h3 {
-    font-size: 22px;
+    font-size: 30px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  .page .empty p {
+    font-size: 14px;
+    max-width: 420px;
+    margin-bottom: 22px;
+  }
+  .page .ideas {
+    grid-template-columns: 1fr 1fr;
+    max-width: 560px;
+    gap: 10px;
+  }
+  .page .idea {
+    padding: 16px 18px;
+    border-radius: 18px;
+    font-size: 14px;
+    box-shadow: none;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+  }
+  .page .idea:hover {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    transform: translateY(-2px);
   }
   .rw {
     position: relative;

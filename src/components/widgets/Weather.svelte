@@ -2,12 +2,26 @@
   import { settings } from '../../lib/state.svelte.js';
   import { relayFetch } from '../../lib/engines.js';
   import { openApp } from '../../lib/shards.js';
+  import { api } from '../../lib/account.svelte.js';
   import { Sun, Moon, Cloud, CloudSun, CloudMoon, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, MapPin } from '@lucide/svelte';
 
   let { size } = $props();
   const place = $derived(settings.weather.places[settings.weather.current] ?? settings.weather.places[0]);
   const imperial = $derived(settings.weather.units === 'auto' ? /^en-(US|LR|MM)$/i.test(navigator.language) : settings.weather.units === 'imperial');
   let data = $state(null);
+  // No place yet: a rough one from your connection (the Pi looks it up), saved like one you chose in Weather.
+  let guessed = false;
+  let lost = $state(false);
+  $effect(() => {
+    if (place || guessed) return;
+    guessed = true;
+    api('GET', '/geo')
+      .then((g) => {
+        if (g?.lat == null) throw 0;
+        if (!settings.weather.places.length) settings.weather.places = [{ name: g.name, region: g.region, lat: +g.lat.toFixed(3), lon: +g.lon.toFixed(3) }];
+      })
+      .catch(() => (lost = true));
+  });
 
   $effect(() => {
     const p = place;
@@ -35,7 +49,7 @@
 
 <button class="wx {size}" onclick={() => openApp('weather')}>
   {#if !place}
-    <span class="none"><MapPin size={20} strokeWidth={1.6} />Add a place in Weather</span>
+    <span class="none"><MapPin size={20} strokeWidth={1.6} />{lost ? 'Add a place in Weather' : 'Finding where you are…'}</span>
   {:else if data}
     <div class="top">
       <div>

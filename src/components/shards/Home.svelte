@@ -13,6 +13,21 @@
   let adding = $state(false);
   let dragging = $state(null);
 
+  // A board still on the first default layout moves to the current one (with the newer widgets).
+  const FIRST = 'clock,weather,chat,assistant,tabs,calendar,notes';
+  $effect(() => {
+    if (settings.widgets.map((w) => w.type).join() !== FIRST) return;
+    settings.widgets = [
+      { id: 'w1', type: 'clock', size: 'm' },
+      { id: 'w2', type: 'weather', size: 's' },
+      { id: 'w3', type: 'chat', size: 's' },
+      { id: 'w8', type: 'games', size: 'm' },
+      { id: 'w4', type: 'assistant', size: 'm' },
+      { id: 'w5', type: 'tabs', size: 'm' },
+      { id: 'w9', type: 'friends', size: 's' },
+      { id: 'w7', type: 'notes', size: 's' },
+    ];
+  });
   const list = $derived(settings.widgets.filter((w) => WIDGETS[w.type]));
   const hello = $derived.by(() => {
     const h = new Date().getHours();
@@ -152,9 +167,10 @@
     min-width: 0;
     padding: 18px;
     border-radius: 24px;
-    background: color-mix(in srgb, var(--surface) 72%, transparent);
-    border: 1px solid var(--line);
-    box-shadow: 0 20px 50px -30px rgba(0, 0, 0, 0.7);
+    background: color-mix(in srgb, var(--surface) 64%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 7%, transparent),
+      0 20px 50px -30px rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(22px) saturate(1.2);
     overflow: hidden;
     animation: rise 560ms var(--ease) both;

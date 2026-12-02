@@ -20,6 +20,8 @@ export const chat = $state({
   posts: {},
   members: null,
   typing: {},
+  // The newest message seen live in each channel, for previews (the Chat widget).
+  latest: {},
   // channel: a channel or DM id; post: an open forum post.
   view: { channel: localStorage.getItem('shroud:chat-last') || null, post: null },
 });
@@ -155,6 +157,7 @@ function receive(m) {
   if (box?.loaded && !box.items.some((x) => x.id === m.id)) box.items.push(m);
   const c = channelOf(m.channel);
   if (c) c.last = Math.max(c.last ?? 0, m.id);
+  chat.latest[m.channel] = m;
 }
 
 // Other parts of Shroud listen for their own live events (the Code app's output, for one).
