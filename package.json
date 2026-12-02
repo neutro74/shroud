@@ -1,12 +1,12 @@
 {
-  "name": "shroud",
+  "name": "veil",
   "version": "0.1.0",
-  "description": "Shroud: a customizable web proxy browser",
+  "description": "Veil: a private browser and desktop that lives in a tab",
   "scripts": {
     "vendor": "node scripts/vendor.mjs",
     "build": "node scripts/vendor.mjs && vite build",
     "watch": "node scripts/vendor.mjs && vite build --watch",
-    "start": "node server/index.mjs",
+    "start": "node --max-http-header-size=81920 server/index.mjs",
     "check:engines": "node tools/browse.mjs tests/engines.mjs",
     "cloak-assets": "node tools/cloak-assets.mjs"
   },
