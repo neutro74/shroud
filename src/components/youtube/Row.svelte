@@ -1,6 +1,6 @@
 <script>
   // A video in a list (Up next, search results, playlists): picture on the left, details beside it.
-  import { nav, thumb, pic } from '../../lib/youtube.svelte.js';
+  import { nav, thumb, pic, ytimg } from '../../lib/youtube.svelte.js';
   import { ListVideo, X } from '@lucide/svelte';
 
   let { v, i = 0, big = false, active = false, n = null, onopen = null, onremove = null } = $props();
@@ -10,13 +10,13 @@
 <div class="row" class:big class:active style:--i={i}>
   {#if n != null}<span class="n">{n}</span>{/if}
   <button class="th" onclick={open} aria-label={v.title}>
-    <img src={v.kind === 'playlist' ? (pic(v.thumb) ?? thumb(v.id)) : thumb(v.id)} alt="" loading="lazy" />
+    <img use:ytimg src={v.kind === 'playlist' ? (pic(v.thumb) ?? thumb(v.id)) : thumb(v.id)} alt="" loading="lazy" />
     {#if v.kind === 'playlist'}<span class="badge"><ListVideo size={12} /> {v.count || 'Playlist'}</span>{:else if v.live}<span class="badge lv">LIVE</span>{:else if v.duration}<span class="badge">{v.duration}</span>{/if}
   </button>
   <div class="tx">
     <button class="t" onclick={open}>{v.title}</button>
     <button class="c" onclick={() => v.channel?.id && nav({ name: 'channel', id: v.channel.id })}>
-      {#if big && v.channel?.avatar}<img src={pic(v.channel.avatar)} alt="" />{/if}{v.channel?.name}
+      {#if big && v.channel?.avatar}<img use:ytimg src={pic(v.channel.avatar)} alt="" />{/if}{v.channel?.name}
     </button>
     <span class="s">{[v.views, v.published].filter(Boolean).join(' · ')}</span>
   </div>

@@ -82,3 +82,31 @@ export function fmtTime(s) {
   const ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
+
+// Pictures from the Pi: fade in once loaded, and try again (twice, a moment apart) if one fails on the way.
+export function ytimg(node) {
+  let tries = 0;
+  let timer;
+  const shown = () => {
+    node.style.opacity = '1';
+  };
+  const failed = () => {
+    if (tries >= 2) return;
+    tries++;
+    const src = node.getAttribute('src') || '';
+    timer = setTimeout(() => {
+      node.src = src.includes('/yti/u') ? src.replace(/\/yti\/u(\/\d+)?\?/, `/yti/u/${tries}?`) : src.replace(/(\?r=\d+)?$/, `?r=${tries}`);
+    }, 1200 * tries);
+  };
+  node.style.transition = 'opacity 320ms ease, transform 500ms var(--ease)';
+  if (!(node.complete && node.naturalWidth)) node.style.opacity = '0';
+  node.addEventListener('load', shown);
+  node.addEventListener('error', failed);
+  return {
+    destroy() {
+      clearTimeout(timer);
+      node.removeEventListener('load', shown);
+      node.removeEventListener('error', failed);
+    },
+  };
+}

@@ -1,5 +1,5 @@
-// Drives Shroud in Chromium for checks and screenshots: node tools/browse.mjs <script.mjs>
-import { chromium } from 'playwright-core';
+// Drives Shroud in Chromium (or Firefox with BROWSER=firefox) for checks and screenshots: node tools/browse.mjs <script.mjs>
+import { chromium, firefox } from 'playwright-core';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -13,7 +13,8 @@ function chromePath() {
 }
 
 const BASE = process.env.SHROUD_URL || 'http://localhost:8790/';
-const browser = await chromium.launch({ executablePath: chromePath(), headless: process.env.HEADED !== '1', args: ['--disable-gpu-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
+const FF = process.env.BROWSER === 'firefox';
+const browser = FF ? await firefox.launch({ headless: process.env.HEADED !== '1', firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'media.autoplay.default': 0 } }) : await chromium.launch({ executablePath: chromePath(), headless: process.env.HEADED !== '1', args: ['--disable-gpu-sandbox', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const page = await context.newPage();
 page.on('console', (m) => process.env.QUIET !== '1' && console.log(`[console.${m.type()}]`, m.text().slice(0, 300)));

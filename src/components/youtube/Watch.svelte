@@ -2,7 +2,7 @@
   // Watching a video: the player, what it is and who made it, what you can do with it, and what's next.
   import { fade, fly, scale, slide } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { get, nav, pic, lib, isSub, toggleSub, inList, toggleIn, newList, toggleInList, watched, resumeAt, download, fmtCount } from '../../lib/youtube.svelte.js';
+  import { get, nav, pic, ytimg, lib, isSub, toggleSub, inList, toggleIn, newList, toggleInList, watched, resumeAt, download, fmtCount } from '../../lib/youtube.svelte.js';
   import { chat, send as sendChat, dmPeer } from '../../lib/chat.svelte.js';
   import { toast } from '../../lib/state.svelte.js';
   import Player from './Player.svelte';
@@ -92,7 +92,7 @@
         <h1>{v.title}</h1>
         <div class="bar">
           <button class="ch" onclick={() => nav({ name: 'channel', id: v.channel.id })}>
-            {#if v.channel.avatar}<img src={pic(v.channel.avatar)} alt="" />{/if}
+            {#if v.channel.avatar}<img use:ytimg src={pic(v.channel.avatar)} alt="" />{/if}
             <span><b>{v.channel.name}</b><em>{v.channel.subs}</em></span>
           </button>
           <button class="sub" class:on={isSub(v.channel.id)} onclick={() => toggleSub(v.channel)}>

@@ -4,7 +4,7 @@
 import { Innertube, Log } from 'youtubei.js';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, existsSync, createReadStream, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, createReadStream, writeFileSync, statSync, renameSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR } from './store.mjs';
 import { HttpError } from './accounts.mjs';
@@ -242,28 +242,46 @@ const PICS = join(DATA_DIR, 'ytimg');
 mkdirSync(PICS, { recursive: true });
 const PIC_HOSTS = /^https:\/\/(i\d?\.ytimg\.com|yt\d\.ggpht\.com|yt\d\.googleusercontent\.com|lh\d\.googleusercontent\.com)\//;
 // GET /wisp/yti/<video id>/<file> or /wisp/yti/u?<address>
+const picLoads = new Map();
+const kindOf = (b) => (b[0] === 0x89 ? 'image/png' : b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x47 ? 'image/gif' : 'image/jpeg');
+// One fetch per picture however many people ask at once; a failure isn't kept, so the next try asks again.
+async function loadPic(url, file) {
+  if (existsSync(file)) return true;
+  if (!picLoads.has(url)) {
+    const p = fetch(url, { signal: AbortSignal.timeout(12000) })
+      .then(async (r) => {
+        if (!r.ok) return false;
+        writeFileSync(file + '.part', Buffer.from(await r.arrayBuffer()));
+        renameSync(file + '.part', file);
+        return true;
+      })
+      .catch(() => null)
+      .finally(() => picLoads.delete(url));
+    picLoads.set(url, p);
+  }
+  return picLoads.get(url);
+}
 export async function servePic(path, query, res) {
   let url;
   const m = path.match(/^([\w-]{11})\/(mqdefault|hqdefault|sddefault|maxresdefault|hq720)\.jpg$/);
   if (m) url = `https://i.ytimg.com/vi/${m[1]}/${m[2]}.jpg`;
-  else if (path === 'u' && PIC_HOSTS.test(query)) url = query;
+  else if (/^u(\/\d+)?$/.test(path) && PIC_HOSTS.test(query)) url = query;
   else return void res.writeHead(404).end();
   const file = join(PICS, createHash('sha1').update(url).digest('hex'));
-  const head = { 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
+  const cors = { 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' };
+  const ok = await loadPic(url, file);
+  // A video without a large thumbnail: its smaller one.
+  if (ok === false && m && m[2] !== 'mqdefault') return servePic(`${m[1]}/mqdefault.jpg`, '', res);
+  if (!ok) return void res.writeHead(ok === false ? 404 : 502, { ...cors, 'cache-control': 'no-store' }).end();
   try {
-    if (!existsSync(file)) {
-      const r = await fetch(url);
-      if (!r.ok) {
-        // A video without a large thumbnail: its smaller one.
-        if (m && m[2] !== 'mqdefault') return servePic(`${m[1]}/mqdefault.jpg`, '', res);
-        return void res.writeHead(404, head).end();
-      }
-      writeFileSync(file, Buffer.from(await r.arrayBuffer()));
-    }
-    res.writeHead(200, { ...head, 'content-type': 'image/jpeg', 'content-length': statSync(file).size });
+    const fd = openSync(file, 'r');
+    const sniff = Buffer.alloc(12);
+    readSync(fd, sniff, 0, 12, 0);
+    closeSync(fd);
+    res.writeHead(200, { ...cors, 'cache-control': 'public, max-age=604800, immutable', 'content-type': kindOf(sniff), 'content-length': statSync(file).size });
     createReadStream(file).pipe(res);
   } catch {
-    res.writeHead(502, head).end();
+    res.writeHead(502, { ...cors, 'cache-control': 'no-store' }).end();
   }
 }
 

@@ -1,6 +1,6 @@
 <script>
   // A video in a grid: picture, length, title, channel, views and age. Watch later from the corner.
-  import { nav, thumb, pic, toggleIn, inList, resumeAt } from '../../lib/youtube.svelte.js';
+  import { nav, thumb, pic, ytimg, toggleIn, inList, resumeAt } from '../../lib/youtube.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import { Clock, Check, ListVideo } from '@lucide/svelte';
 
@@ -13,7 +13,7 @@
 
 <div class="card" class:compact style:--i={i}>
   <button class="th" onclick={open} aria-label={v.title}>
-    <img src={v.kind === 'playlist' ? (pic(v.thumb) ?? thumb(v.id)) : thumb(v.id)} alt="" loading="lazy" />
+    <img use:ytimg src={v.kind === 'playlist' ? (pic(v.thumb) ?? thumb(v.id)) : thumb(v.id)} alt="" loading="lazy" />
     {#if v.kind === 'playlist'}
       <span class="badge pl"><ListVideo size={13} /> {v.count || 'Playlist'}</span>
     {:else if v.live}
@@ -28,7 +28,7 @@
   {/if}
   <div class="meta">
     {#if !compact && v.channel?.avatar}
-      <button class="av" onclick={() => v.channel.id && nav({ name: 'channel', id: v.channel.id })} aria-label={v.channel.name}><img src={pic(v.channel.avatar)} alt="" loading="lazy" /></button>
+      <button class="av" onclick={() => v.channel.id && nav({ name: 'channel', id: v.channel.id })} aria-label={v.channel.name}><img use:ytimg src={pic(v.channel.avatar)} alt="" loading="lazy" /></button>
     {/if}
     <div class="tx">
       <button class="t" onclick={open}>{v.title}</button>

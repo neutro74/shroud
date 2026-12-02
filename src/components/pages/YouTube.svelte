@@ -3,7 +3,7 @@
   // library. Everything streams through the Pi.
   import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { yt, nav, goBack, lib, get, pic, isSub, toggleSub, toggleIn } from '../../lib/youtube.svelte.js';
+  import { yt, nav, goBack, lib, get, pic, ytimg, isSub, toggleSub, toggleIn } from '../../lib/youtube.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import { toast } from '../../lib/state.svelte.js';
   import Card from '../youtube/Card.svelte';
@@ -156,7 +156,7 @@
       <span class="hd">Subscriptions</span>
       {#each lib.data.subs as c (c.id)}
         <button class="nv ch" class:on={view.name === 'channel' && view.id === c.id} onclick={() => nav({ name: 'channel', id: c.id })}>
-          {#if c.avatar}<img src={pic(c.avatar)} alt="" />{:else}<span class="ph"></span>{/if}<span class="el">{c.name}</span>
+          {#if c.avatar}<img use:ytimg src={pic(c.avatar)} alt="" />{:else}<span class="ph"></span>{/if}<span class="el">{c.name}</span>
         </button>
       {/each}
     {/if}
@@ -201,7 +201,7 @@
                 {#each page.items as x, i (x.kind + x.id)}
                   {#if x.kind === 'channel'}
                     <div class="chrow" style:--i={i}>
-                      <button class="cav" onclick={() => nav({ name: 'channel', id: x.id })}>{#if x.avatar}<img src={pic(x.avatar)} alt="" />{/if}</button>
+                      <button class="cav" onclick={() => nav({ name: 'channel', id: x.id })}>{#if x.avatar}<img use:ytimg src={pic(x.avatar)} alt="" />{/if}</button>
                       <button class="cinfo" onclick={() => nav({ name: 'channel', id: x.id })}><b>{x.name}</b><em>{x.subs}</em></button>
                       <button class="sub" class:on={isSub(x.id)} onclick={() => toggleSub(x)}>{isSub(x.id) ? 'Subscribed' : 'Subscribe'}</button>
                     </div>
@@ -223,9 +223,9 @@
           {#if page?.channel}
             {@const c = page.channel}
             <div class="pad">
-              {#if c.banner}<div class="banner" in:fade><img src={pic(c.banner)} alt="" /></div>{/if}
+              {#if c.banner}<div class="banner" in:fade><img use:ytimg src={pic(c.banner)} alt="" /></div>{/if}
               <div class="chead">
-                {#if c.avatar}<img class="cimg" src={pic(c.avatar)} alt="" />{/if}
+                {#if c.avatar}<img use:ytimg class="cimg" src={pic(c.avatar)} alt="" />{/if}
                 <div class="ct">
                   <h1>{c.name}</h1>
                   <span>{[c.subs, c.count].filter(Boolean).join(' · ')}</span>
