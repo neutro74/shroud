@@ -11,7 +11,8 @@ import { resolveKey, mediaInfo } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
 import { serveArt } from './art.mjs';
 import { serveStream, serveDownload, servePic } from './youtube.mjs';
-import { MEDIA_DIR, DATA_DIR } from './store.mjs';
+import { MEDIA_DIR, DATA_DIR, q } from './store.mjs';
+import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { upgradeLive } from './live.mjs';
 
@@ -144,6 +145,18 @@ const server = http.createServer((req, res) => {
   if (link && req.method === 'GET') return void linkReturn(link[1], url, res);
   // The newest published version, for the permanent link (launcher/index.html) and open copies of Shroud.
   // tools/release.sh writes it after each release.
+  // For the Discord bot on this machine: is a Discord account linked (and verified) to a Veil account? Only from this
+  // machine itself (not through Funnel, which adds X-Forwarded-For), and only with the bot's key (BOT_KEY).
+  const bot = /^\/wisp\/internal\/discord\/(\d{5,25})$/.exec(url.pathname);
+  if (bot && req.method === 'GET') {
+    const key = String(req.headers['x-bot-key'] ?? '');
+    const want = process.env.BOT_KEY ?? '';
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
+    if (!local || !want || key.length !== want.length || !timingSafeEqual(Buffer.from(key), Buffer.from(want))) return void res.writeHead(403).end();
+    const row = q("SELECT u.username, u.display, l.verified FROM links l JOIN users u ON u.id = l.user WHERE l.kind = 'discord' AND l.ext_id = ? AND u.disabled = 0 ORDER BY l.verified DESC LIMIT 1").get(bot[1]);
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return void res.end(JSON.stringify(row ? { linked: true, verified: !!row.verified, username: row.username, display: row.display } : { linked: false }));
+  }
   if (url.pathname === '/wisp/latest') {
     let body = '{}';
     try {

@@ -1,0 +1,13 @@
+{
+  "name": "veil-bot",
+  "private": true,
+  "type": "module",
+  "description": "The Veil Discord server's bot: release notes, welcomes, roles, help, looking-for-group, applications and moderation.",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "discord.js": "^14.21.0"
+  },
+  "license": "AGPL-3.0-only"
+}

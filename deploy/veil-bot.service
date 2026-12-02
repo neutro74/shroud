@@ -1,0 +1,29 @@
+[Unit]
+Description=Veil Discord bot
+After=network-online.target shroud.service
+Wants=network-online.target
+
+[Service]
+User=veilbot
+ExecStart=/opt/shroud-node/bin/node /opt/veil-bot/index.mjs
+Environment=NODE_ENV=production VEIL_URL=http://127.0.0.1:8790 DATA_DIR=/var/lib/veil-bot
+# DISCORD_TOKEN, GUILD_ID, BOT_KEY and optional VEIL_LINK live here, readable by root only.
+EnvironmentFile=/etc/veil-bot.env
+StateDirectory=veil-bot
+StateDirectoryMode=0700
+UMask=0077
+WorkingDirectory=/opt/veil-bot
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target
