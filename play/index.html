@@ -9,6 +9,9 @@
   :root { --bg: #0b0c10; --text: #e9e9f1; --muted: #9c9eb0; --faint: #62647a; --ease: cubic-bezier(0.2, 0.8, 0.2, 1); }
   html, body { margin: 0; height: 100%; background: #000; color: var(--text); font: 14px/1.4 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
   canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+  #gw { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  #alt { display: none; margin: 16px 0 0 8px; background: rgba(255, 255, 255, 0.12); color: var(--text); }
+  .failed #alt.can { display: inline-flex; }
   #loader { position: fixed; inset: 0; display: grid; place-items: center; background: var(--bg); transition: opacity 0.7s var(--ease); z-index: 10; }
   #loader.done { opacity: 0; pointer-events: none; }
   #art { position: absolute; inset: -6%; background: center / cover no-repeat; filter: blur(28px) brightness(0.42) saturate(0.9); transform: scale(1.06); opacity: 0; transition: opacity 1.2s var(--ease); }
@@ -52,7 +55,7 @@
     <div id="track" class="waiting"><div id="fill"></div></div>
     <div id="meta"><span id="step">Starting</span><span id="percent"></span></div>
     <div id="error"></div>
-    <button id="again" onclick="location.reload()">Try again</button>
+    <div><button id="again" onclick="location.reload()">Try again</button><button id="alt">Open Garry’s Web</button></div>
   </div>
 </div>
 <div id="bar">
@@ -172,8 +175,76 @@ async function isolate() {
   return new Promise(() => {});
 }
 
+// Garry's Mod: Garry's Web's own engine page, framed under this screen. It runs with its addons, workshop and servers
+// as it always does; its launcher menu is skipped (any address parameter does that) and this loader stands in for its
+// loading window, reading its progress from the frame (same origin) until the game is up.
+async function garrysWeb(root) {
+  const page = root + 'web/index.html';
+  $('alt').classList.add('can');
+  $('alt').onclick = () => location.assign(page);
+  // Its service worker gives the frame cross-origin isolation; it must be in place before the frame loads, or the
+  // first (un-isolated) response couldn't sit inside this isolated page.
+  try {
+    await navigator.serviceWorker.register(root + 'cdn-sw.js', { scope: root });
+    const reg = await navigator.serviceWorker.getRegistration(root);
+    const w = reg?.installing || reg?.waiting;
+    if (w && !reg.active) await new Promise((r) => w.addEventListener('statechange', () => w.state === 'activated' && r()));
+  } catch {
+    return fail('Garry’s Web couldn’t start here.');
+  }
+  const p = new URLSearchParams({ edition: 'base' });
+  if (q.get('player')) p.set('name', q.get('player'));
+  if (q.get('steam')) p.set('steamid', q.get('steam'));
+  const frame = document.createElement('iframe');
+  frame.id = 'gw';
+  frame.allow = 'fullscreen; gamepad; autoplay; microphone; clipboard-read; clipboard-write; cross-origin-isolated; local-network-access; screen-wake-lock';
+  frame.src = page + '?' + p;
+  canvas.replaceWith(frame);
+  $('back').onclick = () => (history.length > 1 ? history.back() : window.close());
+  const started = Date.now();
+  const watch = setInterval(() => {
+    let d;
+    try {
+      d = frame.contentDocument;
+    } catch {
+      return;
+    }
+    if (!d || !d.body) return;
+    const load = d.querySelector('.loadscreen');
+    if (load?.classList.contains('failed')) {
+      clearInterval(watch);
+      return fail(d.querySelector('.gwl-loaderr pre')?.textContent?.trim() || 'Garry’s Mod couldn’t start.');
+    }
+    if (load) {
+      const pct = parseFloat(load.querySelector('[data-pct]')?.textContent) || 0;
+      $('track').classList.remove('waiting');
+      $('fill').style.width = pct + '%';
+      $('percent').textContent = Math.floor(pct) + '%';
+      const step = load.querySelector('[data-map]')?.textContent?.replace(/\.\.\.$/, '');
+      if (step) $('step').textContent = step;
+      if (pct >= 100) {
+        clearInterval(watch);
+        finish();
+        setTimeout(() => frame.focus(), 500);
+      }
+    } else {
+      const t = d.getElementById('status')?.textContent?.trim();
+      if (t) $('step').textContent = t.replace(/\.\.\.$/, '');
+      // Back from a reload with the game resuming, its launcher never shows: the game is up once it is gone.
+      if (d.body.classList.contains('launcher-ready') && !d.getElementById('launcher') && Date.now() - started > 3000) {
+        clearInterval(watch);
+        finish();
+      }
+    }
+  }, 250);
+}
+
 (async () => {
   if (!(await isolate())) return fail('This browser would not let the game use threads here.');
+  if (q.get('gweb')) {
+    sessionStorage.removeItem('veil.play.isolation');
+    return garrysWeb(q.get('gweb'));
+  }
   sessionStorage.removeItem('veil.play.isolation');
   canvas.width = innerWidth * devicePixelRatio;
   canvas.height = innerHeight * devicePixelRatio;
