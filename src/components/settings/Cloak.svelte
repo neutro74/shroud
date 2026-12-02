@@ -1,7 +1,7 @@
 <script>
   import { tip } from '../../lib/tooltip.js';
   import { settings, toast } from '../../lib/state.svelte.js';
-  import { PRESETS, presetIcon, currentPreset, launchBlank, comboOf, isEmbedded } from '../../lib/cloak.svelte.js';
+  import { PRESETS, presetIcon, currentPreset, launchBlank, comboOf, isEmbedded, coverShot } from '../../lib/cloak.svelte.js';
   import { coverPage } from '../../lib/covers.js';
   import { putFile, fileUrl } from '../../lib/db.js';
   import Row from '../ui/Row.svelte';
@@ -134,7 +134,7 @@
     </Row>
     <Row label="Picture" desc={c.overlayImage ? 'Your own picture.' : `${preset?.name ?? 'The disguise'}'s page. A picture of your real tab matches best.`}>
       <div class="shot">
-        {#if overlayPreview}<img src={overlayPreview} alt="" />{:else if coverHtml}<iframe srcdoc={coverHtml} sandbox="" tabindex="-1" title=""></iframe>{/if}
+        {#if overlayPreview}<img src={overlayPreview} alt="" />{:else if c.preset && coverShot(c.preset)}<img src={coverShot(c.preset)} alt="" onerror={(e) => (e.currentTarget.style.display = 'none')} />{:else if coverHtml}<iframe srcdoc={coverHtml} sandbox="" tabindex="-1" title=""></iframe>{/if}
       </div>
       <button class="btn" onclick={captureTab} use:tip={'Capture one of your tabs'}><ScreenShare size={14} /></button>
       <label class="btn" use:tip={'Upload a picture'}><Upload size={14} /><input class="hidden" type="file" accept="image/*" onchange={uploadOverlay} /></label>

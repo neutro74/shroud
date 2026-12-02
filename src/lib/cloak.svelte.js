@@ -5,8 +5,9 @@ import { HOME, displayUrl } from './url.js';
 import { fileUrl } from './db.js';
 import { asset } from './engines.js';
 import { coverPage } from './covers.js';
+import { piUrl } from './youtube.svelte.js';
 
-// Titles are what the real sites show in a signed-in tab; icons and screenshots live in public/cloak.
+// Titles are what the real sites show in a signed-in tab; icons are in src/assets/cloak, screenshots in server/covers.
 export const PRESETS = [
   { id: 'classroom', name: 'Google Classroom', title: 'Home', url: 'https://classroom.google.com/' },
   { id: 'gmail', name: 'Gmail', title: 'Inbox - Gmail', url: 'https://mail.google.com/' },
@@ -21,6 +22,10 @@ export const PRESETS = [
   { id: 'desmos', name: 'Desmos', title: 'Desmos | Graphing Calculator', url: 'https://www.desmos.com/calculator' },
   { id: 'wikipedia', name: 'Wikipedia', title: 'Wikipedia, the free encyclopedia', url: 'https://en.wikipedia.org/' },
 ];
+
+// Real screenshots of the presets' sites, taken by tools/cloak-shots.mjs and served by the Pi.
+const SHOTS = new Set(['classroom', 'gmail', 'google', 'drive', 'docs', 'slides', 'schoology', 'clever', 'khan', 'desmos', 'wikipedia']);
+export const coverShot = (id) => (SHOTS.has(id) ? piUrl(`covers/${id}.webp`) : null);
 
 // Built into the bundle (see engineIcon in url.js for why).
 const PRESET_ICONS = import.meta.glob('../assets/cloak/*.png', { eager: true, query: '?inline', import: 'default' });
@@ -175,7 +180,16 @@ export function initCloak() {
       } else if (c.overlayImage) {
         Object.assign(overlay, { src: c.overlayImage, html: null });
       } else {
-        Object.assign(overlay, { src: null, html: c.preset ? coverPage(c.preset) : null });
+        // A real screenshot of the site when there is one (from the Pi), the drawn page until it has loaded or if it
+        // can't; it's loaded now so it shows the moment you look away.
+        const id = c.preset;
+        Object.assign(overlay, { src: null, html: id ? coverPage(id) : null });
+        const url = coverShot(id);
+        if (url) {
+          const img = new Image();
+          img.onload = () => settings.cloak.preset === id && !settings.cloak.overlayImage && Object.assign(overlay, { src: url, html: null });
+          img.src = url;
+        }
       }
     });
 

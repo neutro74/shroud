@@ -131,7 +131,7 @@
   .qa {
     display: flex;
     flex-direction: column;
-    height: min(460px, 62vh);
+    height: min(390px, 54vh);
   }
   .top {
     display: flex;

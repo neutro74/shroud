@@ -36,6 +36,15 @@
 
   let you = $state(false);
   let asking = $state(false);
+  // Leaving the assistant makes the panel shorter, which can leave the pointer above it: until it comes back over
+  // the panel, moving away doesn't close the menu.
+  let settling = false;
+  let wasAsking = false;
+  $effect(() => {
+    if (wasAsking && !asking && open) settling = true;
+    wasAsking = asking;
+  });
+  const here = $derived(Math.max(0, shards.findIndex((s) => s.id === ui.space)));
   let full = $state(!!document.fullscreenElement);
   const STATUSES = [['online', 'Online'], ['idle', 'Idle'], ['dnd', 'Busy'], ['invisible', 'Invisible']];
   const dark = $derived(settings.theme !== 'light');
@@ -51,7 +60,27 @@
     if (!open) (you = false), (asking = false);
   });
 
+  // Scrolling over the handle steps through the Shards, one per notch (a trackpad's flood of small deltas counts once).
+  let wheelLock = 0;
+  let wheelSum = 0;
+  function wheel(e) {
+    e.preventDefault();
+    const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    wheelSum += d;
+    if (Date.now() < wheelLock || Math.abs(wheelSum) < 30) return;
+    const next = Math.max(0, Math.min(shards.length - 1, here + Math.sign(wheelSum)));
+    wheelSum = 0;
+    wheelLock = Date.now() + 260;
+    if (next !== here) go(shards[next].id);
+  }
+  // The dock at the bottom: dots at rest, the Shards' icons while pointed at.
+  let dockOpen = $state(false);
+  let dockTimer;
+  const dockIn = () => (clearTimeout(dockTimer), (dockTimer = setTimeout(() => (dockOpen = true), 60)));
+  const dockOut = () => (clearTimeout(dockTimer), (dockTimer = setTimeout(() => (dockOpen = false), 280)));
   function show() {
+    dockOpen = false;
+    settling = false;
     clearTimeout(timer);
     open = true;
   }
@@ -64,7 +93,7 @@
   function hideSoon(ms = 280) {
     clearTimeout(timer);
     // While you're asking something, it stays until you close it.
-    if (asking) return;
+    if (asking || settling) return;
     timer = setTimeout(() => (open = false), ms);
   }
   // The panel's height follows what's in it, smoothly (the Shards, or the assistant).
@@ -105,7 +134,17 @@
 
 <div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} role="presentation"></div>
 {#if !open}
-  <button class="handle" onclick={show} aria-label="Shards" transition:fade={{ duration: 200 }}><i></i></button>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="dock" class:open={dockOpen} onpointerenter={dockIn} onpointerleave={dockOut} onwheel={wheel} transition:fade={{ duration: 200 }}>
+    {#each shards as sh, i (sh.id)}
+      <button class="di" class:on={i === here} onclick={() => (dockOpen ? pick(sh.id) : show())} aria-label={sh.label} use:tip={dockOpen ? sh.label : ''}>
+        <i class="dot"></i>
+        <span class="ic"><sh.icon size={16} strokeWidth={1.8} /></span>
+        {#if sh.id === 'chat' && alerts}<b class="nb2"></b>{/if}
+      </button>
+    {/each}
+    <button class="dmore" onclick={show} aria-label="Open the Shards menu" use:tip={{ label: 'All Shards', keys: 'Alt+`' }}><ChevronUp size={15} strokeWidth={2} /></button>
+  </div>
 {/if}
 
 {#if open}
@@ -193,29 +232,141 @@
     height: 6px;
     z-index: 860;
   }
-  .handle {
+  /* Where the Shards menu lives: a small frosted pill of dots (the Shard you're in is the long one). Pointed at,
+     it opens into the Shards' icons: click one to go there, scroll to step through them, or the arrow for the menu. */
+  .dock {
     position: fixed;
     left: 50%;
-    bottom: 2px;
+    bottom: 7px;
     translate: -50% 0;
     z-index: 861;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 18px;
+    padding: 0 8px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent),
+      0 6px 20px -8px rgba(0, 0, 0, 0.6);
+    opacity: 0.8;
+    transition:
+      height 380ms var(--spring),
+      padding 380ms var(--spring),
+      gap 380ms var(--spring),
+      opacity 200ms,
+      background 240ms;
+  }
+  .dock.open {
+    height: 42px;
+    padding: 0 6px;
+    gap: 2px;
+    opacity: 1;
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+  }
+  .di {
+    position: relative;
     display: grid;
     place-items: center;
-    width: 96px;
-    height: 12px;
+    width: 8px;
+    height: 100%;
+    border-radius: 99px;
+    color: var(--muted);
+    transition:
+      width 380ms var(--spring),
+      background 160ms,
+      color 160ms;
   }
-  .handle i {
-    width: 44px;
+  .di.on {
+    width: 20px;
+  }
+  .dot {
+    grid-area: 1 / 1;
+    width: 4px;
     height: 4px;
     border-radius: 99px;
-    background: color-mix(in srgb, var(--text) 22%, transparent);
+    background: color-mix(in srgb, var(--text) 38%, transparent);
     transition:
-      width 260ms var(--spring),
+      width 380ms var(--spring),
+      opacity 160ms,
       background 200ms;
   }
-  .handle:hover i {
-    width: 68px;
-    background: color-mix(in srgb, var(--text) 45%, transparent);
+  .di.on .dot {
+    width: 14px;
+    background: var(--text);
+  }
+  .ic {
+    grid-area: 1 / 1;
+    display: grid;
+    opacity: 0;
+    transform: scale(0.4);
+    transition:
+      opacity 180ms,
+      transform 320ms var(--spring);
+  }
+  .open .di {
+    width: 34px;
+    height: 32px;
+  }
+  .open .di:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .open .di.on {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+    color: var(--text);
+  }
+  .open .dot {
+    opacity: 0;
+  }
+  .open .ic {
+    opacity: 1;
+    transform: none;
+  }
+  .nb2 {
+    position: absolute;
+    top: 50%;
+    right: -1px;
+    width: 4px;
+    height: 4px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--text);
+  }
+  .open .nb2 {
+    top: 5px;
+    right: 5px;
+    margin: 0;
+    width: 6px;
+    height: 6px;
+  }
+  .dmore {
+    display: grid;
+    place-items: center;
+    width: 0;
+    height: 32px;
+    margin-left: 0;
+    border-radius: 99px;
+    color: var(--muted);
+    opacity: 0;
+    overflow: hidden;
+    transition:
+      width 380ms var(--spring),
+      opacity 180ms,
+      margin 380ms var(--spring);
+  }
+  .open .dmore {
+    width: 30px;
+    margin-left: 4px;
+    opacity: 1;
+    box-shadow: -1px 0 0 0 var(--line);
+  }
+  .dmore:hover {
+    color: var(--text);
+    background: var(--hover);
   }
   .scrim {
     position: fixed;

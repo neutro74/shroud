@@ -128,11 +128,12 @@ const server = http.createServer((req, res) => {
     return void (yts[3] === 'download' ? serveDownload(yts[2], url.searchParams.get('q') ?? '720', req, res) : serveStream(yts[2], yts[3], req, res));
   }
   // Chat's Steam emoticons (server/emoticons, from tools/steam-emoticons.py): public, cached for a week.
-  const emo = /^\/wisp\/emo\/([A-Za-z0-9_]{1,60}\.webp|index\.json)$/.exec(url.pathname);
+  // …and the cloak's cover screenshots (server/covers, from tools/cloak-shots.mjs).
+  const emo = /^\/wisp\/(emo|covers)\/([A-Za-z0-9_]{1,60}\.webp|index\.json)$/.exec(url.pathname);
   if (emo && req.method === 'GET') {
-    const file = join(EMOTICONS, emo[1]);
+    const file = join(emo[1] === 'emo' ? EMOTICONS : join(root, 'server', 'covers'), emo[2]);
     if (!existsSync(file)) return void res.writeHead(404, { 'access-control-allow-origin': '*' }).end();
-    res.writeHead(200, { 'content-type': emo[1].endsWith('.json') ? 'application/json' : 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' });
+    res.writeHead(200, { 'content-type': emo[2].endsWith('.json') ? 'application/json' : 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' });
     return void createReadStream(file).pipe(res);
   }
   const yti = /^\/wisp\/yti\/(.+)$/.exec(url.pathname);
