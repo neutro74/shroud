@@ -1,11 +1,11 @@
 <script>
-  let { page } = $props();
+  import { TvMinimalPlay } from '@lucide/svelte';
 </script>
 
 <div class="soon">
-  <span class="ic"><page.icon size={30} strokeWidth={1.5} /></span>
-  <h3>{page.title}</h3>
-  <p>Coming soon.</p>
+  <span class="ic"><TvMinimalPlay size={30} strokeWidth={1.5} /></span>
+  <h3>YouTube</h3>
+  <p>Coming next.</p>
 </div>
 
 <style>

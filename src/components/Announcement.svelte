@@ -43,13 +43,13 @@
     font-size: 12.5px;
   }
   .ann.warn {
-    border-color: color-mix(in srgb, #ffb547 40%, var(--line));
+    border-color: color-mix(in srgb, var(--text) 30%, var(--line));
   }
   .ann.warn :global(svg:first-child) {
-    color: #ffb547;
+    color: var(--text);
   }
   .ann.good :global(svg:first-child) {
-    color: #6ee7a8;
+    color: var(--text);
   }
   span {
     flex: 1;

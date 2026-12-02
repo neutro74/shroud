@@ -9,7 +9,7 @@
   import { tip } from '../../lib/tooltip.js';
   import Avatar from '../profile/Avatar.svelte';
   import Name from '../profile/Name.svelte';
-  import EmojiPicker from './EmojiPicker.svelte';
+  import { REACTIONS } from '../../lib/reactions.js';
   import { SmilePlus, Reply, Pencil, Trash2, Pin, CornerUpRight, LogIn } from '@lucide/svelte';
 
   let { m, grouped = false, canModerate = false, onreply, onuser, highlight = false } = $props();
@@ -112,8 +112,9 @@
         {#if Object.keys(m.reactions ?? {}).length}
           <div class="reacts">
             {#each Object.entries(m.reactions) as [e, who] (e)}
-              <button class="re" class:mine={who.includes(account.user?.id)} onclick={() => react(m, e)} use:tip={who.map((u) => userOf(u)?.display ?? 'someone').join(', ')} in:scale={{ start: 0.6, duration: 220 }}>
-                <span>{e}</span><b>{who.length}</b>
+              {@const R = REACTIONS[e]}
+              <button class="re" class:mine={who.includes(account.user?.id)} onclick={() => react(m, e)} use:tip={`${R?.label ?? e} · ${who.map((u) => userOf(u)?.display ?? 'someone').join(', ')}`} in:scale={{ start: 0.6, duration: 220 }}>
+                {#if R}<R.icon size={14} strokeWidth={1.9} />{:else}<span>{e}</span>{/if}<b>{who.length}</b>
               </button>
             {/each}
           </div>
@@ -122,29 +123,26 @@
     </div>
 
     {#if !editing}
-      <div class="tools">
-        <button use:tip={'React'} onclick={() => (picking = !picking)}><SmilePlus size={16} /></button>
+      <div class="tools" class:open={picking}>
+        {#if picking}
+          <span class="rx">
+            {#each Object.entries(REACTIONS) as [k, R], i (k)}
+              <button style:--i={i} use:tip={R.label} onclick={() => ((picking = false), react(m, k))}><R.icon size={15} strokeWidth={1.8} /></button>
+            {/each}
+          </span>
+          <span class="sep"></span>
+        {/if}
+        <button use:tip={'React'} class:on={picking} onclick={(e) => (e.stopPropagation(), (picking = !picking))}><SmilePlus size={16} /></button>
         <button use:tip={'Reply'} onclick={() => onreply?.(m)}><Reply size={16} /></button>
         {#if mine}<button use:tip={'Edit'} onclick={startEdit}><Pencil size={15} /></button>{/if}
         {#if canModerate}<button use:tip={m.pinned ? 'Unpin' : 'Pin'} onclick={() => pinMessage(m.id, !m.pinned)}><Pin size={15} /></button>{/if}
         {#if mine || canModerate}<button class="bad" use:tip={'Delete'} onclick={() => deleteMessage(m.id)}><Trash2 size={15} /></button>{/if}
       </div>
     {/if}
-    {#if picking}
-      <div class="picker">
-        <EmojiPicker
-          onpick={(e) => {
-            picking = false;
-            react(m, e);
-          }}
-          onclose={() => (picking = false)}
-        />
-      </div>
-    {/if}
   </div>
 {/if}
 
-<svelte:window onpointerdown={() => picking && (picking = false)} />
+<svelte:window onpointerdown={(e) => picking && !e.target.closest?.('.tools') && (picking = false)} />
 
 <style>
   .msg {
@@ -162,8 +160,8 @@
     background: color-mix(in srgb, var(--text) 3.5%, transparent);
   }
   .msg.mention {
-    background: color-mix(in srgb, #f0b232 7%, transparent);
-    border-left-color: #f0b232;
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    border-left-color: var(--text);
   }
   .msg.hl {
     animation: hl 1.6s var(--ease);
@@ -171,7 +169,7 @@
   @keyframes hl {
     0%,
     40% {
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      background: color-mix(in srgb, var(--text) 9%, transparent);
     }
   }
   .row {
@@ -247,11 +245,13 @@
     padding-left: 20px;
   }
   .body :global(a) {
-    color: #8fb7ff;
-    text-decoration: none;
+    color: var(--text);
+    text-decoration: underline;
+    text-decoration-color: var(--faint);
+    text-underline-offset: 2px;
   }
   .body :global(a:hover) {
-    text-decoration: underline;
+    text-decoration-color: var(--text);
   }
   .body :global(code) {
     font-family: var(--mono);
@@ -278,8 +278,8 @@
   .body :global(.mention) {
     padding: 0 3px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-    color: color-mix(in srgb, var(--accent) 80%, #fff);
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+    color: var(--text);
     font-weight: 550;
   }
   .ed {
@@ -353,8 +353,8 @@
     color: var(--muted);
   }
   .re.mine {
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface2));
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+    background: color-mix(in srgb, var(--text) 12%, var(--surface2));
+    border-color: color-mix(in srgb, var(--text) 40%, transparent);
   }
   .re.mine b {
     color: var(--text);
@@ -424,11 +424,28 @@
   .tools .bad:hover {
     color: #ff8f8f;
   }
-  .picker {
-    position: absolute;
-    right: 16px;
-    top: 18px;
-    z-index: 30;
+  .tools button.on {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .rx {
+    display: flex;
+    gap: 1px;
+  }
+  .rx button {
+    animation: pop 260ms var(--spring) both;
+    animation-delay: calc(var(--i) * 18ms);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  .sep {
+    width: 1px;
+    margin: 5px 3px;
+    background: var(--line);
   }
   .sys {
     display: flex;
@@ -440,7 +457,7 @@
     font-size: 13px;
   }
   .sys :global(svg) {
-    color: #3ecf7a;
+    color: var(--faint);
   }
   .who {
     font-weight: 600;

@@ -2,6 +2,7 @@
   import { settings, toast } from '../../lib/state.svelte.js';
   import { themeById, accentHex } from '../../lib/themes.js';
   import { putFile, deleteFile, forgetUrl, fileUrl } from '../../lib/db.js';
+  import { api, mediaUrl } from '../../lib/account.svelte.js';
   import { SCENES, SCENE_NAMES, scenePalette } from '../../lib/backgrounds/index.js';
   import Row from '../ui/Row.svelte';
   import Group from '../ui/Group.svelte';
@@ -23,8 +24,8 @@
 
   let customPreview = $state(null);
   $effect(() => {
-    if (bg.customId) fileUrl(bg.customId).then((u) => (customPreview = u));
-    else customPreview = null;
+    if (bg.customId) fileUrl(bg.customId).then((u) => (customPreview = u ?? (bg.customMedia ? mediaUrl(bg.customMedia) : null)));
+    else customPreview = bg.customMedia ? mediaUrl(bg.customMedia) : null;
   });
 
   async function upload(e) {
@@ -39,8 +40,15 @@
     await putFile(id, file);
     bg.customId = id;
     bg.customType = file.type;
+    bg.customMedia = null;
     bg.kind = 'custom';
     toast('Background set', { icon: 'check' });
+    // Up to 10 MB it also goes to the account, so other devices show it too.
+    if (file.size <= 10 * 1024 * 1024) {
+      try {
+        bg.customMedia = (await api('POST', '/media', file, { type: file.type })).id;
+      } catch {}
+    }
   }
 </script>
 

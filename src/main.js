@@ -28,4 +28,4 @@ serviceWorker()
     });
     navigator.serviceWorker.controller?.postMessage('shroud:sw-status');
   })
-  .catch((e) => toast(`Shroud's service worker did not start: ${e.message}`, { icon: 'alert', duration: 12000 }));
+  .catch((e) => toast(`Veil's service worker did not start: ${e.message}`, { icon: 'alert', duration: 12000 }));

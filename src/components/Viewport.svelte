@@ -8,7 +8,6 @@
   import { ENGINES, prepare } from '../lib/engines.js';
   import TabFrame from './TabFrame.svelte';
   import Home from './Home.svelte';
-  import InternalPage from './pages/InternalPage.svelte';
   import { TriangleAlert, RotateCw } from '@lucide/svelte';
 
   const tab = $derived(activeTab());
@@ -59,8 +58,6 @@
     <div class="home-wrap" transition:fade={{ duration: 220 }}>
       <Home />
     </div>
-  {:else if page}
-    <InternalPage {page} />
   {/if}
 
   {#if waiting}
@@ -86,7 +83,7 @@
         <TriangleAlert size={22} strokeWidth={1.75} />
         {#if state.error === 'blocked'}
           <h3>Your network blocked this page</h3>
-          <p>A filter on this network replaced the page before it reached Shroud. Try the other engine, or a different site.</p>
+          <p>A filter on this network replaced the page before it reached Veil. Try the other engine, or a different site.</p>
         {:else}
           <h3>{ENGINES[settings.engine].name} could not open this page</h3>
           <p>{state.error}</p>

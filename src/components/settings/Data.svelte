@@ -31,7 +31,7 @@
   <Row label="Export" desc="Settings, pins, bookmarks and tab groups as one file.">
     <button class="btn" onclick={download}><Download size={14} /> Export</button>
   </Row>
-  <Row label="Import" desc="Restore from a Shroud backup file.">
+  <Row label="Import" desc="Restore from a Veil backup file.">
     <label class="btn"><Upload size={14} /> Import<input class="hidden" type="file" accept="application/json,.json" onchange={upload} /></label>
   </Row>
 </Group>

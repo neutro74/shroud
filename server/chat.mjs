@@ -282,17 +282,21 @@ function postMessage(user, pl, { body = '', reply = null, files = [], kind = 'ms
 
 if (!serverRow(MAIN)) {
   tx(() => {
-    q("INSERT INTO chat_servers (id, name, owner, public, created) VALUES (?, 'Shroud', '', 1, ?)").run(MAIN, Date.now());
+    q("INSERT INTO chat_servers (id, name, owner, public, created) VALUES (?, 'Veil', '', 1, ?)").run(MAIN, Date.now());
     makeChannel(MAIN, 'announce', 'announcements', 'Info', 'News from the admins.');
     makeChannel(MAIN, 'text', 'general', 'Talk');
     makeChannel(MAIN, 'text', 'games', 'Talk');
     makeChannel(MAIN, 'text', 'media', 'Talk', 'Pictures, clips and links.');
-    makeChannel(MAIN, 'forum', 'ideas', 'Talk', 'Suggest things for Shroud.');
+    makeChannel(MAIN, 'forum', 'ideas', 'Talk', 'Suggest things for Veil.');
     makeChannel(MAIN, 'forum', 'help', 'Talk', 'Ask for help.');
     makeChannel(MAIN, 'voice', 'Lounge', 'Voice');
     makeChannel(MAIN, 'voice', 'Gaming', 'Voice');
   });
 }
+
+// Shroud became Veil.
+q("UPDATE chat_channels SET topic = replace(topic, 'Shroud', 'Veil') WHERE topic LIKE '%Shroud%'").run();
+q("UPDATE chat_servers SET name = 'Veil' WHERE id = ? AND name = 'Shroud'").run(MAIN);
 
 // The first time someone opens chat, #general says hello.
 function welcome(user) {

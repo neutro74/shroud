@@ -5,7 +5,7 @@
   import { tip } from '../lib/tooltip.js';
   import { settings, ui, toast } from '../lib/state.svelte.js';
   import { chat, send, stop, reset, library, loadLibrary, openChat } from '../lib/ai.svelte.js';
-  import { openPage } from '../lib/tabs.svelte.js';
+  import { openApp } from '../lib/shards.js';
   import { scale } from 'svelte/transition';
   import { markdown } from '../lib/markdown.js';
   import { newTab } from '../lib/tabs.svelte.js';
@@ -88,11 +88,11 @@
             {:else}
               <p>No saved chats yet.</p>
             {/each}
-            <button class="all" onclick={() => ((recent = false), openPage('shroud://ai'))}>All chats</button>
+            <button class="all" onclick={() => ((recent = false), openApp('ai'))}>All chats</button>
           </div>
         {/if}
       </span>
-      <button class="icon-btn" use:tip={'Open full page'} onclick={() => ((ui.drawer = null), openPage('shroud://ai'))}><Maximize2 size={14} strokeWidth={1.8} /></button>
+      <button class="icon-btn" use:tip={'Open full page'} onclick={() => ((ui.drawer = null), openApp('ai'))}><Maximize2 size={14} strokeWidth={1.8} /></button>
       {#if chat.items.length}
         <button class="icon-btn" use:tip={'New chat'} onclick={reset} transition:fade={{ duration: 150 }}><SquarePen size={15} strokeWidth={1.8} /></button>
       {/if}

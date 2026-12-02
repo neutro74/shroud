@@ -10,7 +10,7 @@
 </script>
 
 {#if variant === 'tile'}
-  <svg class="logo" class:live width={size} height={size} viewBox="0 0 32 32" aria-label="Shroud">
+  <svg class="logo" class:live width={size} height={size} viewBox="0 0 32 32" aria-label="Veil">
     <defs>
       <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stop-color="var(--accent)" />
@@ -23,7 +23,7 @@
     </g>
   </svg>
 {:else}
-  <svg class="logo" class:live width={size} height={size} viewBox="0 0 32 32" aria-label="Shroud">
+  <svg class="logo" class:live width={size} height={size} viewBox="0 0 32 32" aria-label="Veil">
     <path class="body" d="{SHROUD_BODY}{SHROUD_SLIT}" fill-rule="evenodd" fill="currentColor" />
   </svg>
 {/if}

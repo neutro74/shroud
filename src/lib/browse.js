@@ -120,7 +120,7 @@ function current() {
 function where() {
   const tab = activeTab();
   if (!tab || tab.url === HOME) return 'Now on the new tab page.';
-  if (isInternal(tab.url)) return `Now on Shroud's ${tab.title} page.`;
+  if (isInternal(tab.url)) return `Now on Veil's ${tab.title} page.`;
   const l = peekLive(tab.id);
   if (l.error) return `The page did not load: ${l.error === 'blocked' ? 'the network blocked it' : l.error}`;
   return `Now on “${tab.title || displayUrl(tab.url)}” (${tab.url}).`;

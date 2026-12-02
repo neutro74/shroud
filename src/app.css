@@ -95,10 +95,12 @@ select {
   outline-offset: 2px;
 }
 
-/* Slim overlay-style scrollbars that only show while the area under the pointer can scroll. */
+/* Veil's scrollbars: a thin rounded thumb with no track, hidden until the area under the pointer can
+   scroll, a little firmer under the pointer and while dragging. */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
+  background: transparent;
 }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
@@ -108,19 +110,22 @@ select {
   display: none;
 }
 ::-webkit-scrollbar-thumb {
+  min-height: 40px;
+  min-width: 40px;
   border: 3px solid transparent;
-  border-radius: 10px;
+  border-radius: 99px;
   background: transparent padding-box;
-  transition: background-color var(--t-fast);
 }
 :hover::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--text) 16%, transparent);
+  background-color: color-mix(in srgb, var(--text) 12%, transparent);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--text) 30%, transparent);
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--text) 24%, transparent);
 }
 ::-webkit-scrollbar-thumb:active {
-  background-color: color-mix(in srgb, var(--text) 40%, transparent);
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--text) 36%, transparent);
 }
 
 .icon-btn {

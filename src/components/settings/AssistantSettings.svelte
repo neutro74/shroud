@@ -6,7 +6,7 @@
   import Switch from '../ui/Switch.svelte';
   import Segmented from '../ui/Segmented.svelte';
   import { Trash2, SlidersHorizontal } from '@lucide/svelte';
-  import { openPage } from '../../lib/tabs.svelte.js';
+  import { openApp } from '../../lib/shards.js';
   import { ui } from '../../lib/state.svelte.js';
 </script>
 
@@ -21,7 +21,7 @@
     <Switch bind:checked={settings.ai.showThinking} />
   </Row>
   <Row label="Personalize" desc="Your name, how it should answer, and what it remembers.">
-    <button class="btn" onclick={() => ((ui.drawer = null), openPage('shroud://ai'))}><SlidersHorizontal size={14} /> Open</button>
+    <button class="btn" onclick={() => ((ui.drawer = null), openApp('ai'))}><SlidersHorizontal size={14} /> Open</button>
   </Row>
   <Row label="Conversation" desc={chat.items.length ? `${Math.ceil(chat.items.length / 2)} messages` : 'Nothing yet'}>
     <button class="btn" disabled={!chat.items.length} onclick={reset}><Trash2 size={14} /> Clear</button>

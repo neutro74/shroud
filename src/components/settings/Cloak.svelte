@@ -81,7 +81,7 @@
     <div class="tabpreview">
       <div class="chrome-tab">
         <img src={c.icon || (preset ? presetIcon(preset.id) : 'favicon.svg')} alt="" width="16" height="16" />
-        <span>{c.title || preset?.title || 'Shroud'}</span>
+        <span>{c.title || preset?.title || 'Veil'}</span>
         <X size={12} />
       </div>
     </div>
@@ -96,7 +96,7 @@
 </Group>
 
 <Group title="Cover picture">
-  <Row label="Cover when you look away" desc="A picture of the disguise covers Shroud when the pointer leaves or another tab opens, so the tab preview shows it too.">
+  <Row label="Cover when you look away" desc="A picture of the disguise covers Veil when the pointer leaves or another tab opens, so the tab preview shows it too.">
     <Switch bind:checked={c.overlay} />
   </Row>
   {#if c.overlay}
@@ -110,8 +110,8 @@
   {/if}
 </Group>
 
-<Group title="Hide Shroud">
-  <Row label="Open in about:blank" desc={isEmbedded() ? 'Already running inside about:blank.' : 'Moves Shroud into an about:blank tab; this tab goes to the panic page.'}>
+<Group title="Hide Veil">
+  <Row label="Open in about:blank" desc={isEmbedded() ? 'Already running inside about:blank.' : 'Moves Veil into an about:blank tab; this tab goes to the panic page.'}>
     <button class="btn" onclick={launchBlank} disabled={isEmbedded()}><SquareDashed size={14} /> Open</button>
   </Row>
   <Row label="Panic key" desc="Leaves for the panic page instantly, even from inside a site.">

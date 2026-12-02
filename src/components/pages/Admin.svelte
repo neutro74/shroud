@@ -14,8 +14,11 @@
   import { tip } from '../../lib/tooltip.js';
   import { Gauge, KeyRound, Users, ScrollText, SlidersHorizontal, Copy, Plus, Ban, Trash2, Search, ShieldCheck, ShieldOff, LogOut, KeyRound as Key, X, RefreshCw, Megaphone, Check } from '@lucide/svelte';
 
-  let { rest = '' } = $props();
+  let { rest = '', embedded = false } = $props();
   let section = $state(['overview', 'tokens', 'users', 'audit', 'settings'].includes(rest) ? rest : 'overview');
+  $effect(() => {
+    if (embedded && ['overview', 'tokens', 'users', 'audit', 'settings'].includes(rest)) section = rest;
+  });
 
   let overview = $state(null);
   let invites = $state([]);
@@ -154,11 +157,11 @@
   <div class="denied" in:fade>
     <ShieldOff size={30} strokeWidth={1.5} />
     <h3>Admins only</h3>
-    <p>This page is for Shroud's admins.</p>
+    <p>This page is for Veil's admins.</p>
   </div>
 {:else}
-  <div class="page">
-    <SideNav items={NAV} bind:value={section} title="Admin" />
+  <div class="page" class:embedded>
+    {#if !embedded}<SideNav items={NAV} bind:value={section} title="Admin" />{/if}
     <div class="main">
       {#key section}
         <div in:fly={{ y: 10, duration: 320, easing: cubicOut }}>
@@ -179,10 +182,10 @@
                 <div class="panel">
                   <h4>Server</h4>
                   <dl>
-                    <dt>Shroud up</dt><dd>{dur(overview.server.uptime)}</dd>
+                    <dt>Veil up</dt><dd>{dur(overview.server.uptime)}</dd>
                     <dt>Pi up</dt><dd>{dur(overview.server.hostUptime)}</dd>
                     <dt>Load</dt><dd>{overview.server.load.map((l) => l.toFixed(2)).join(' · ')} <span class="dim">({overview.server.cpus} cores)</span></dd>
-                    <dt>Memory</dt><dd>{bytes(overview.server.memory.rss)} used by Shroud · {bytes(overview.server.memory.free)} free of {bytes(overview.server.memory.total)}</dd>
+                    <dt>Memory</dt><dd>{bytes(overview.server.memory.rss)} used by Veil · {bytes(overview.server.memory.free)} free of {bytes(overview.server.memory.total)}</dd>
                     <dt>Data</dt><dd>{bytes(overview.server.disk)} · {overview.media} images</dd>
                     <dt>Runtime</dt><dd>Node {overview.server.node} · {overview.server.platform}</dd>
                   </dl>
@@ -297,7 +300,7 @@
             <p class="lead">These apply to everyone.</p>
             <div class="panel">
               <h4><Megaphone size={15} /> Announcement</h4>
-              <textarea class="field area" rows="2" maxlength="300" placeholder="Shown at the top of everyone's Shroud" bind:value={annText}></textarea>
+              <textarea class="field area" rows="2" maxlength="300" placeholder="Shown at the top of everyone's Veil" bind:value={annText}></textarea>
               <div class="row">
                 {#each [['info', 'Info'], ['good', 'Good news'], ['warn', 'Warning']] as [v, l] (v)}
                   <button class="chip" class:on={annTone === v} onclick={() => (annTone = v)}>{l}</button>
@@ -384,6 +387,12 @@
     flex: 1;
     min-width: 0;
     max-width: 980px;
+  }
+  .page.embedded {
+    position: static;
+    padding: 0;
+    overflow: visible;
+    background: none;
   }
   .denied {
     position: absolute;
@@ -510,7 +519,7 @@
     display: block;
     height: 100%;
     border-radius: 99px;
-    background: linear-gradient(90deg, #6ee7a8, #6bc5ff);
+    background: var(--text);
     transition: width 800ms var(--ease);
   }
   .skel {
@@ -555,8 +564,8 @@
     padding: 12px 14px;
     margin-bottom: 12px;
     border-radius: 14px;
-    background: color-mix(in srgb, #6ee7a8 10%, var(--surface));
-    border: 1px solid color-mix(in srgb, #6ee7a8 35%, transparent);
+    background: var(--surface2);
+    border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
   }
   .fresh span {
     color: var(--muted);
@@ -625,12 +634,13 @@
     color: var(--muted);
   }
   .pill.admin {
-    background: color-mix(in srgb, #b28dff 20%, transparent);
-    color: #cdb4ff;
+    background: var(--text);
+    color: var(--bg);
   }
   .pill.bad {
-    background: color-mix(in srgb, #ff6b6b 18%, transparent);
-    color: #ff9d9d;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--faint);
   }
   .search {
     display: flex;

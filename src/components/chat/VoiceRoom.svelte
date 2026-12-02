@@ -19,7 +19,7 @@
   <div class="stage" class:solo={people.length <= 1}>
     {#each people as p (p.id)}
       {@const u = userOf(p.id)}
-      <div class="tile" class:talk={voice.speaking[p.id]} animate:flip={{ duration: 300 }} in:scale={{ start: 0.85, duration: 320 }} style:--c={u?.profile?.theme?.[1] ?? u?.profile?.accent ?? '#3ecf7a'}>
+      <div class="tile" class:talk={voice.speaking[p.id]} animate:flip={{ duration: 300 }} in:scale={{ start: 0.85, duration: 320 }}>
         <div class="av"><Avatar user={u} size={84} /></div>
         <div class="nm">
           <Name user={u} size={14} />
@@ -100,10 +100,10 @@
     height: 220px;
   }
   .tile.talk {
-    border-color: var(--c);
+    border-color: var(--text);
     box-shadow:
-      0 0 0 2px var(--c),
-      0 0 30px -6px var(--c);
+      0 0 0 2px var(--text),
+      0 0 36px -8px color-mix(in srgb, var(--text) 60%, transparent);
   }
   .tile.talk .av {
     transform: scale(1.04);
@@ -118,7 +118,7 @@
     max-width: 90%;
   }
   .nm :global(.st) {
-    color: #f0475a;
+    color: var(--muted);
     flex: none;
   }
   .vol {
@@ -190,13 +190,15 @@
     transform: scale(0.9);
   }
   .c.off {
-    background: color-mix(in srgb, #f0475a 18%, var(--surface2));
-    color: #ff8f8f;
+    background: var(--text);
+    color: var(--bg);
   }
   .c.leave {
-    background: #e5484d;
-    border-color: transparent;
-    color: #fff;
+    background: var(--surface2);
+    color: var(--text);
+  }
+  .c.leave:hover {
+    color: #ff8f8f;
   }
   .join {
     display: flex;
@@ -205,8 +207,8 @@
     height: 46px;
     padding: 0 26px;
     border-radius: 99px;
-    background: #2fb36a;
-    color: #fff;
+    background: var(--text);
+    color: var(--bg);
     font-weight: 600;
     transition:
       transform var(--t) var(--spring),
@@ -222,8 +224,8 @@
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.35);
-    border-top-color: #fff;
+    border: 2px solid color-mix(in srgb, var(--bg) 30%, transparent);
+    border-top-color: var(--bg);
     animation: spin 700ms linear infinite;
   }
   @keyframes spin {

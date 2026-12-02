@@ -7,7 +7,7 @@
   import { chat, channelOf, dmPeer, userOf, go, ensureView, openDm, addChannel, updateChannel, deleteChannel, setModerator, loadState, startLive, setChatVisible } from '../../lib/chat.svelte.js';
   import { voice, leaveVoice, setMuted, setDeaf, joinVoice } from '../../lib/voice.svelte.js';
   import { account, api } from '../../lib/account.svelte.js';
-  import { newTab } from '../../lib/tabs.svelte.js';
+  import { openSettings } from '../../lib/shards.js';
   import { toast } from '../../lib/state.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import Messages from '../chat/Messages.svelte';
@@ -121,10 +121,7 @@
       {/if}
     </header>
 
-    <div class="list">
-      {#if !chat.ready}
-        {#each Array(7) as _, i (i)}<div class="skc" style:width="{50 + ((i * 29) % 40)}%"></div>{/each}
-      {/if}
+    <div class="list" class:ready={chat.ready}>
       {#each categories as g (g.name)}
         {#if g.name}
           <button class="cat" onclick={() => toggleCat(g.name)}>
@@ -215,7 +212,7 @@
       <button class="icon-btn" class:bad={voice.deaf} use:tip={voice.deaf ? 'Undeafen' : 'Deafen'} onclick={() => setDeaf(!voice.deaf)}>
         {#if voice.deaf}<HeadphoneOff size={16} />{:else}<Headphones size={16} />{/if}
       </button>
-      <button class="icon-btn" use:tip={'Profile'} onclick={() => newTab('shroud://account/profile')}><Settings size={16} /></button>
+      <button class="icon-btn" use:tip={'Profile'} onclick={() => openSettings('profile')}><Settings size={16} /></button>
     </div>
   </aside>
 
@@ -258,7 +255,7 @@
       </header>
       <div class="body">
         {#key current.id}
-          <div class="view" in:fade={{ duration: 180 }}>
+          <div class="view" in:fade={{ duration: 260, delay: 60 }} out:fade={{ duration: 140 }}>
             {#if current.kind === 'forum'}
               <Forum channel={current} canModerate={chat.canManage} {onuser} />
             {:else if current.kind === 'voice'}
@@ -297,7 +294,7 @@
 </div>
 
 {#if pop}
-  <UserPop user={pop.user} x={pop.x} y={pop.y} role={pop.role} onclose={() => (pop = null)}>
+  {#key pop.user.id}<UserPop user={pop.user} role={pop.role} onclose={() => (pop = null)}>
     {#snippet extra()}
       {#if account.user.role === 'admin' && pop.user.id !== account.user.id && pop.role !== 'admin'}
         <button class="btn modbtn" onclick={() => setModerator(pop.user.id, pop.role !== 'mod').then(() => ((pop.role = pop.role === 'mod' ? 'member' : 'mod'), toast(pop.role === 'mod' ? 'Now a moderator' : 'No longer a moderator')))}>
@@ -305,7 +302,7 @@
         </button>
       {/if}
     {/snippet}
-  </UserPop>
+  </UserPop>{/key}
 {/if}
 
 {#if editing}
@@ -392,18 +389,11 @@
     min-height: 0;
     overflow-y: auto;
     padding: 8px 8px 16px;
+    opacity: 0;
+    transition: opacity 360ms var(--ease);
   }
-  .skc {
-    height: 14px;
-    margin: 14px 10px;
-    border-radius: 7px;
-    background: var(--surface2);
-    animation: pulse 1.3s ease-in-out infinite;
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.5;
-    }
+  .list.ready {
+    opacity: 1;
   }
   .cat {
     display: flex;
@@ -520,8 +510,8 @@
     height: 18px;
     padding: 0 5px;
     border-radius: 99px;
-    background: #f0475a;
-    color: #fff;
+    background: var(--text);
+    color: var(--bg);
     font-size: 11px;
     font-weight: 700;
   }
@@ -553,10 +543,10 @@
     transition: box-shadow 180ms;
   }
   .vu.talk :global(.av) {
-    box-shadow: 0 0 0 2px #3ecf7a;
+    box-shadow: 0 0 0 2px var(--text);
   }
   .vu :global(.vm) {
-    color: #f0475a;
+    color: var(--muted);
     flex: none;
   }
   .vu span {
@@ -578,8 +568,8 @@
     margin: 0 8px 6px;
     padding: 8px 8px 8px 12px;
     border-radius: 12px;
-    background: color-mix(in srgb, #3ecf7a 9%, var(--surface));
-    border: 1px solid color-mix(in srgb, #3ecf7a 25%, transparent);
+    background: var(--surface);
+    border: 1px solid var(--line);
   }
   .vct {
     flex: 1;
@@ -593,18 +583,18 @@
     gap: 6px;
     font-size: 12.5px;
     font-weight: 650;
-    color: #6ee7a8;
+    color: var(--text);
   }
   .live i {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #3ecf7a;
+    background: var(--text);
     animation: glow 1.6s ease-in-out infinite;
   }
   @keyframes glow {
     50% {
-      box-shadow: 0 0 0 4px rgba(62, 207, 122, 0.2);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 20%, transparent);
     }
   }
   .vcn {
@@ -695,16 +685,25 @@
   .grow {
     flex: 1;
   }
+  /* Channels crossfade: the outgoing and incoming views share one grid cell. */
   .body {
     flex: 1;
     min-height: 0;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
   }
   .view {
-    flex: 1;
+    grid-row: 1;
+    grid-column: 1;
     min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
+  }
+  .body > :global(.members) {
+    grid-row: 1;
+    grid-column: 2;
   }
   .hello {
     display: flex;

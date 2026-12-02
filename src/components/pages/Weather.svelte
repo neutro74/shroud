@@ -91,17 +91,18 @@
     const k = KIND(code);
     return { clear: day ? Sun : Moon, partly: day ? CloudSun : CloudMoon, cloudy: Cloud, fog: CloudFog, drizzle: CloudDrizzle, rain: CloudRain, snow: CloudSnow, storm: CloudLightning }[k];
   };
+  // Shades of grey for the sky: lighter and clearer in fair weather, heavier in storms, deep at night.
   const SKY = {
-    clear: ['#2f7de1', '#7cc0ff'],
-    partly: ['#3b6fb6', '#8fb4e0'],
-    cloudy: ['#4a5568', '#7b8698'],
-    fog: ['#5b6270', '#959aa6'],
-    drizzle: ['#33475f', '#6b7f99'],
-    rain: ['#243447', '#4b6584'],
-    snow: ['#6a7f99', '#c3d1e2'],
-    storm: ['#1d1f33', '#4a3f6b'],
+    clear: ['#3a3d4a', '#6e7282'],
+    partly: ['#33363f', '#5e6270'],
+    cloudy: ['#2c2e35', '#4e515b'],
+    fog: ['#34363c', '#5a5c63'],
+    drizzle: ['#23252c', '#3f424b'],
+    rain: ['#1b1d23', '#363941'],
+    snow: ['#43454c', '#7c7f88'],
+    storm: ['#121318', '#2a2c34'],
   };
-  const NIGHT = ['#0b1026', '#2b3560'];
+  const NIGHT = ['#08090d', '#1d1f27'];
 
   const cur = $derived(data?.current);
   const NowIcon = $derived(cur ? icon(cur.weather_code, cur.is_day) : Sun);
@@ -137,7 +138,7 @@
 
 <div class="wx" style:--s1={sky[0]} style:--s2={sky[1]}>
   <div class="bg"></div>
-  {#key effect}<div class="fx" in:fade={{ duration: 800 }}><Effect effect={effect} colors={['#ffffff', '#cfe3ff']} /></div>{/key}
+  {#key effect}<div class="fx" in:fade={{ duration: 800 }}><Effect effect={effect} colors={['#ffffff', '#ffffff']} /></div>{/key}
 
   <div class="scroll"><div class="inner">
     <div class="top">
@@ -431,7 +432,7 @@
     background: rgba(255, 255, 255, 0.14);
   }
   .star.on {
-    color: #ffd35c;
+    color: #fff;
   }
   .star:active {
     transform: scale(0.85);
@@ -516,7 +517,7 @@
   .hp {
     height: 12px;
     font-size: 10.5px;
-    color: #9fd4ff;
+    color: rgba(255, 255, 255, 0.7);
   }
   .hr b {
     font-weight: 600;
@@ -536,7 +537,7 @@
   }
   .dp {
     font-size: 12px;
-    color: #9fd4ff;
+    color: rgba(255, 255, 255, 0.7);
   }
   .lo {
     text-align: right;
@@ -556,7 +557,7 @@
     top: 0;
     bottom: 0;
     border-radius: 99px;
-    background: linear-gradient(90deg, #8fd3ff, #ffd35c, #ff9b5c);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.45), #fff);
   }
   .grid {
     display: grid;

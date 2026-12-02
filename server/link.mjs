@@ -99,7 +99,7 @@ export function providers() {
 }
 
 async function getJson(url, headers = {}) {
-  const r = await fetch(url, { headers: { 'user-agent': 'Shroud/1.0', accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12_000) });
+  const r = await fetch(url, { headers: { 'user-agent': 'Veil/1.0', accept: 'application/json', ...headers }, signal: AbortSignal.timeout(12_000) });
   if (!r.ok) throw new Error(`${new URL(url).hostname} answered ${r.status}`);
   return r.json();
 }
@@ -166,7 +166,7 @@ async function finishOAuth(kind, params) {
   const o = OAUTH[kind];
   const c = creds(kind);
   const form = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: returnUrl(kind) });
-  const headers = { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Shroud/1.0' };
+  const headers = { accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Veil/1.0' };
   if (o.basic) headers.authorization = 'Basic ' + Buffer.from(`${c.id}:${c.secret}`).toString('base64');
   else form.set('client_id', c.id), form.set('client_secret', c.secret);
   const r = await fetch(o.token, { method: 'POST', headers, body: form, signal: AbortSignal.timeout(12_000) });
@@ -184,7 +184,7 @@ export function saveLink(userId, kind, { id = '', name = '', verified = false })
 }
 
 const page = (ok, message) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Shroud</title>
+<title>Veil</title>
 <style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0e0e12;color:#e9e9f1;font:15px system-ui,sans-serif}
 div{text-align:center;max-width:320px}b{display:block;font-size:18px;margin-bottom:6px}span{color:#9a9aa8}</style>
 <div><b>${ok ? 'Linked' : 'Not linked'}</b><span>${message.replace(/[<>&]/g, '')}</span></div>
@@ -201,7 +201,7 @@ export async function linkReturn(kind, url, res) {
     pending.delete(params.get('state'));
     const acct = kind === 'steam' ? await finishSteam(params) : await finishOAuth(kind, params);
     const taken = q('SELECT u.username FROM links l JOIN users u ON u.id = l.user WHERE l.kind = ? AND l.ext_id = ? AND l.verified = 1 AND l.user != ?').get(kind, acct.id, p.userId);
-    if (taken) throw new Error(`That ${KINDS[kind].name} account is already linked to another Shroud account.`);
+    if (taken) throw new Error(`That ${KINDS[kind].name} account is already linked to another Veil account.`);
     saveLink(p.userId, kind, { ...acct, verified: true });
     audit(p.userId, 'link', `${kind}: ${acct.name}`);
     ok = true;

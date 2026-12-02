@@ -3,6 +3,7 @@ import { newTab, closeTab, reopenClosed, activate, cycle, activeTab, toggleBookm
 import { toggleCloak } from './cloak.svelte.js';
 import { frameAction } from './frames.js';
 import { toggleDrawer } from './rail.js';
+import { openSettings, go } from './shards.js';
 
 // Alt-based, because the browser keeps Ctrl+T/W/N for itself.
 export const SHORTCUTS = [
@@ -21,6 +22,8 @@ export const SHORTCUTS = [
   { keys: 'Alt+I', label: 'DevTools' },
   { keys: 'Alt+H', label: 'History' },
   { keys: 'Alt+,', label: 'Settings' },
+  { keys: 'Alt+`', label: 'Shards menu' },
+  { keys: 'Alt+Shift+1 … 6', label: 'Go to a Shard' },
 ];
 
 function handle(e) {
@@ -34,10 +37,10 @@ function handle(e) {
   if (n) {
     const i = Number(n[1]) - 1;
     const t = session.tabs[i === 8 ? session.tabs.length - 1 : i];
-    return t && run(e, () => activate(t.id));
+    return t && run(e, () => (go('browse'), activate(t.id)));
   }
   const map = {
-    KeyT: () => newTab(),
+    KeyT: () => (go('browse'), newTab()),
     KeyW: () => session.activeId && closeTab(session.activeId),
     KeyL: () => openOmnibox(),
     KeyD: () => openOmnibox(),
@@ -50,7 +53,7 @@ function handle(e) {
     KeyA: () => toggleDrawer('assistant'),
     KeyI: () => toggleDrawer('devtools'),
     KeyH: () => toggleDrawer('history'),
-    Comma: () => toggleDrawer('settings'),
+    Comma: () => openSettings(),
   };
   if (map[k]) run(e, map[k]);
 }
@@ -62,8 +65,11 @@ function run(e, fn) {
 }
 
 // Ctrl+K, Alt+L and Alt+D put the cursor in the address bar.
+// The address bar lives in the Browser Shard, so this brings it forward first.
 export function openOmnibox() {
-  ui.focusAddress++;
+  const away = ui.space !== 'browse';
+  if (away) go('browse');
+  setTimeout(() => ui.focusAddress++, away ? 60 : 0);
 }
 
 export function watchKeys(win) {

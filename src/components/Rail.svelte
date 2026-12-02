@@ -4,10 +4,9 @@
   import { toggleDrawer } from '../lib/rail.js';
   import { toggleCloak } from '../lib/cloak.svelte.js';
   import { railMenu } from '../lib/menus.js';
-  import { Bookmark, History, Code, Ghost, Settings, Sparkles, MessagesSquare, LayoutGrid } from '@lucide/svelte';
-  import { chat } from '../lib/chat.svelte.js';
-  import { openPage } from '../lib/tabs.svelte.js';
+  import { Bookmark, History, Code, Ghost, Settings, Sparkles } from '@lucide/svelte';
   import AccountButton from './AccountButton.svelte';
+  import { openSettings } from '../lib/shards.js';
 
   const top = [
     { id: 'assistant', label: 'Assistant', keys: 'Alt+A', icon: Sparkles },
@@ -15,10 +14,6 @@
     { id: 'history', label: 'History', keys: 'Alt+H', icon: History },
     { id: 'devtools', label: 'DevTools', keys: 'Alt+I', icon: Code },
   ];
-
-  // Mentions and direct messages waiting in chat.
-  const chatAlerts = $derived(Object.entries(chat.unread).filter(([id, u]) => u.mention || id.startsWith('d_')).reduce((n, [, u]) => n + u.n, 0));
-  const chatMention = $derived(chatAlerts > 0);
 
   let rail = $state();
   let markY = $state(0);
@@ -48,13 +43,6 @@
       <item.icon size={18} strokeWidth={1.7} />
     </button>
   {/each}
-  <button class="r-btn" use:tip={{ label: 'Apps', side: 'left', delay: 350 }} onclick={() => openPage('shroud://apps')}>
-    <LayoutGrid size={18} strokeWidth={1.7} />
-  </button>
-  <button class="r-btn" use:tip={{ label: 'Chat', side: 'left', delay: 350 }} onclick={() => openPage('shroud://chat')}>
-    <MessagesSquare size={18} strokeWidth={1.7} />
-    {#if chatAlerts}<span class="alert" class:mention={chatMention}>{chatAlerts > 9 ? '9+' : chatAlerts}</span>{/if}
-  </button>
   <span class="spacer"></span>
   <button class="r-btn" class:lit={settings.cloak.enabled} use:tip={{ label: settings.cloak.enabled ? 'Cloak on' : 'Cloak off', keys: 'Alt+C', side: 'left', delay: 350 }} onclick={toggleCloak} oncontextmenu={(e) => railMenu(e, 'cloak')}>
     {#if settings.cloak.enabled}
@@ -68,14 +56,7 @@
       <Ghost size={18} strokeWidth={1.7} />
     {/if}
   </button>
-  <button
-    class="r-btn"
-    class:on={ui.drawer === 'settings'}
-    data-id="settings"
-    use:tip={{ label: 'Settings', keys: 'Alt+,', side: 'left', delay: 350 }}
-    onclick={() => toggleDrawer('settings')}
-    oncontextmenu={(e) => railMenu(e, 'settings')}
-  >
+  <button class="r-btn" use:tip={{ label: 'Settings', keys: 'Alt+,', side: 'left', delay: 350 }} onclick={() => openSettings()} oncontextmenu={(e) => railMenu(e, 'settings')}>
     <Settings size={18} strokeWidth={1.7} />
   </button>
   <AccountButton />
@@ -92,28 +73,6 @@
     align-items: center;
     gap: 4px;
     padding: 2px 0 10px;
-  }
-  .alert {
-    position: absolute;
-    top: 3px;
-    right: 2px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    display: grid;
-    place-items: center;
-    border-radius: 99px;
-    background: #f0475a;
-    color: #fff;
-    font-size: 10px;
-    font-weight: 700;
-    box-shadow: 0 0 0 2px var(--chrome-solid);
-    animation: pop 360ms var(--spring);
-  }
-  @keyframes pop {
-    from {
-      transform: scale(0.4);
-    }
   }
   .spacer {
     flex: 1;

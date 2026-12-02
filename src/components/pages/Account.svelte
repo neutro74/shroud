@@ -5,17 +5,22 @@
   import { toast } from '../../lib/state.svelte.js';
   import { account, api, updateMe, uploadImage, logout, syncPrefs, syncNow, linkPopup, refreshMe, isAdmin } from '../../lib/account.svelte.js';
   import { LINK_NAMES } from '../../lib/brands.js';
-  import { newTab } from '../../lib/tabs.svelte.js';
+  import { openSettings } from '../../lib/shards.js';
   import SideNav from './SideNav.svelte';
   import ProfileCard from '../profile/ProfileCard.svelte';
   import Avatar from '../profile/Avatar.svelte';
+  import Status from '../profile/Status.svelte';
   import Brand from '../profile/Brand.svelte';
   import Switch from '../ui/Switch.svelte';
   import Modal from '../ui/Modal.svelte';
   import { UserRound, Palette, Link2, MonitorSmartphone, RefreshCw, LogOut, Upload, Trash2, BadgeCheck, Plus, Eye, EyeOff, X, ShieldCheck, Check, Gamepad2 } from '@lucide/svelte';
 
-  let { rest = '' } = $props();
+  // embedded: shown as a section of the Settings Shard, which supplies the navigation.
+  let { rest = '', embedded = false } = $props();
   let section = $state(['profile', 'account', 'links', 'devices', 'sync'].includes(rest) ? rest : 'profile');
+  $effect(() => {
+    if (embedded && ['profile', 'account', 'links', 'devices', 'sync'].includes(rest)) section = rest;
+  });
   const NAV = [
     { id: 'profile', label: 'Profile', icon: Palette },
     { id: 'account', label: 'My account', icon: UserRound },
@@ -50,7 +55,7 @@
   async function pick(kind) {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    input.accept = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm';
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return;
@@ -67,17 +72,7 @@
     input.click();
   }
 
-  const EFFECTS = [
-    ['none', 'None'], ['sparkles', 'Sparkles'], ['snow', 'Snow'], ['aurora', 'Aurora'], ['embers', 'Embers'],
-    ['stars', 'Stars'], ['rain', 'Rain'], ['hearts', 'Hearts'], ['waves', 'Waves'], ['glitch', 'Glitch'],
-  ];
-  const DECOS = [['none', 'None'], ['ring', 'Ring'], ['glow', 'Glow'], ['orbit', 'Orbit'], ['halo', 'Halo'], ['flame', 'Flame'], ['pulse', 'Pulse']];
-  const STYLES = [['plain', 'Plain'], ['gradient', 'Gradient'], ['glow', 'Glow'], ['shimmer', 'Shimmer'], ['rainbow', 'Rainbow']];
-  const STATUSES = [['online', 'Online', '#3ecf7a'], ['idle', 'Idle', '#f0b232'], ['dnd', 'Do not disturb', '#f0475a'], ['invisible', 'Invisible', '#6b6d80']];
-  const THEMES = [
-    ['#3b2a6b', '#7b3fa0'], ['#14324a', '#1f6f8b'], ['#3d1f2b', '#a33b55'], ['#1d3b2a', '#3f8f5f'],
-    ['#4a3510', '#b0742a'], ['#1b1b22', '#3a3a4a'], ['#2a1a4a', '#d06a9a'], ['#0f2b3a', '#6bc5ff'],
-  ];
+  const STATUSES = [['online', 'Online'], ['idle', 'Idle'], ['dnd', 'Busy'], ['invisible', 'Invisible']];
 
   /* ----- account ----- */
   let username = $state(me?.username ?? '');
@@ -167,13 +162,15 @@
   };
 </script>
 
-<div class="page">
+<div class="page" class:embedded>
+  {#if !embedded}
   <SideNav items={NAV} bind:value={section} title="Account">
     <button class="out" onclick={logout}><LogOut size={15} /> Sign out</button>
     {#if isAdmin()}
-      <button class="out" onclick={() => newTab('shroud://admin')}><ShieldCheck size={15} /> Admin</button>
+      <button class="out" onclick={() => openSettings('admin-overview')}><ShieldCheck size={15} /> Admin</button>
     {/if}
   </SideNav>
+  {/if}
 
   <div class="main">
     {#key section}
@@ -182,7 +179,7 @@
           <div class="split">
             <div class="form">
               <h3>Profile</h3>
-              <p class="lead">How you look to everyone on Shroud.</p>
+              <p class="lead">How you look to everyone on Veil.</p>
 
               <div class="grp">
                 <label class="lbl">Picture</label>
@@ -191,18 +188,14 @@
                   <button class="btn" onclick={() => pick('avatar')} disabled={uploading === 'avatar'}><Upload size={14} /> {uploading === 'avatar' ? 'Uploading…' : 'Upload'}</button>
                   {#if draft.profile.avatar}<button class="btn ghost" onclick={() => (draft.profile.avatar = null)}><Trash2 size={14} /> Remove</button>{/if}
                 </div>
-                <p class="hint">PNG, JPEG, WebP or an animated GIF.</p>
+                <p class="hint">An image, an animated GIF or WebP, or a short MP4 or WebM video (up to 10 MB).</p>
               </div>
 
               <div class="grp">
-                <label class="lbl">Banner</label>
+                <label class="lbl">Banner <span class="count">Images, GIFs and videos move here too</span></label>
                 <div class="row">
                   <button class="btn" onclick={() => pick('banner')} disabled={uploading === 'banner'}><Upload size={14} /> {uploading === 'banner' ? 'Uploading…' : 'Upload image'}</button>
                   {#if draft.profile.banner}<button class="btn ghost" onclick={() => (draft.profile.banner = null)}><Trash2 size={14} /> Remove</button>{/if}
-                  <label class="swatch" style:background={draft.profile.bannerColor || '#2a2a33'}>
-                    <input type="color" bind:value={draft.profile.bannerColor} />
-                  </label>
-                  <span class="hint inline">Colour, when there's no image</span>
                 </div>
               </div>
 
@@ -225,88 +218,17 @@
               <div class="grp">
                 <label class="lbl">Status</label>
                 <div class="chips">
-                  {#each STATUSES as [v, label, c] (v)}
+                  {#each STATUSES as [v, label] (v)}
                     <button class="chip" class:on={(draft.profile.status || 'online') === v} onclick={() => (draft.profile.status = v)}>
-                      <i style:background={c}></i>{label}
+                      <Status status={v} size={11} />{label}
                     </button>
                   {/each}
                 </div>
                 <div class="row" style="margin-top:8px">
-                  <input class="field emoji" maxlength="4" bind:value={draft.profile.emoji} placeholder="🙂" />
                   <input class="field grow" maxlength="80" bind:value={draft.profile.customStatus} placeholder="Custom status" />
                 </div>
               </div>
 
-              <div class="grp">
-                <div class="lbl between">
-                  <span>Profile theme</span>
-                  <Switch checked={!!draft.profile.theme?.length} onchange={(v) => (draft.profile.theme = v ? ['#3b2a6b', '#7b3fa0'] : null)} />
-                </div>
-                {#if draft.profile.theme?.length}
-                  <div class="themes" transition:slide={{ duration: 240 }}>
-                    {#each THEMES as t (t.join())}
-                      <button class="th" class:on={draft.profile.theme.join() === t.join()} style:background="linear-gradient(160deg, {t[0]}, {t[1]})" onclick={() => (draft.profile.theme = [...t])} aria-label="Theme"></button>
-                    {/each}
-                    <label class="swatch" style:background={draft.profile.theme[0]}><input type="color" bind:value={draft.profile.theme[0]} /></label>
-                    <label class="swatch" style:background={draft.profile.theme[1]}><input type="color" bind:value={draft.profile.theme[1]} /></label>
-                  </div>
-                {/if}
-              </div>
-
-              <div class="grp">
-                <label class="lbl">Name style</label>
-                <div class="chips">
-                  {#each STYLES as [v, label] (v)}
-                    <button
-                      class="chip"
-                      class:on={(draft.profile.nameStyle || 'plain') === v}
-                      onclick={() => {
-                        draft.profile.nameStyle = v;
-                        if (v !== 'plain' && !draft.profile.nameColors?.some((c) => c !== '#e9e9f1')) draft.profile.nameColors = ['#a9b2ff', '#ff9ad5', '#ffd27a'];
-                      }}>{label}</button
-                    >
-                  {/each}
-                </div>
-                {#if draft.profile.nameStyle && draft.profile.nameStyle !== 'rainbow'}
-                  <div class="row" style="margin-top:8px" transition:slide={{ duration: 200 }}>
-                    {#each [0, 1, 2].slice(0, draft.profile.nameStyle === 'plain' ? 1 : draft.profile.nameStyle === 'glow' ? 2 : 3) as i (i)}
-                      <label class="swatch" style:background={draft.profile.nameColors?.[i] || '#e9e9f1'}>
-                        <input
-                          type="color"
-                          value={draft.profile.nameColors?.[i] || '#e9e9f1'}
-                          oninput={(e) => {
-                            const c = [...(draft.profile.nameColors ?? [])];
-                            while (c.length <= i) c.push('#e9e9f1');
-                            c[i] = e.currentTarget.value;
-                            draft.profile.nameColors = c;
-                          }}
-                        />
-                      </label>
-                    {/each}
-                  </div>
-                {/if}
-              </div>
-
-              <div class="grp">
-                <label class="lbl">Picture decoration</label>
-                <div class="tiles">
-                  {#each DECOS as [v, label] (v)}
-                    <button class="tile" class:on={(draft.profile.decoration || 'none') === v} onclick={() => (draft.profile.decoration = v)}>
-                      <Avatar user={{ ...preview, profile: { ...draft.profile, decoration: v } }} size={34} />
-                      <span>{label}</span>
-                    </button>
-                  {/each}
-                </div>
-              </div>
-
-              <div class="grp">
-                <label class="lbl">Profile effect</label>
-                <div class="chips">
-                  {#each EFFECTS as [v, label] (v)}
-                    <button class="chip" class:on={(draft.profile.effect || 'none') === v} onclick={() => (draft.profile.effect = v)}>{label}</button>
-                  {/each}
-                </div>
-              </div>
             </div>
 
             <div class="preview">
@@ -357,7 +279,7 @@
             <div class="linked">
               {#each me.links as l (l.kind)}
                 <div class="lk" transition:slide={{ duration: 220 }}>
-                  <Brand kind={l.kind} size={22} />
+                  <Brand kind={l.kind} size={22} color={false} />
                   <div class="lt">
                     <strong>{l.name}{#if l.verified}<span class="ver"><BadgeCheck size={14} /></span>{/if}</strong>
                     <span>{LINK_NAMES[l.kind]} · {l.verified ? 'Verified' : 'Not verified'}</span>
@@ -375,7 +297,7 @@
           <div class="provs">
             {#each providers as p (p.kind)}
               <button class="prov" class:done={linked[p.kind]?.verified} onclick={() => connect(p)}>
-                <Brand kind={p.kind} size={22} />
+                <Brand kind={p.kind} size={22} color={false} />
                 <span>{p.name}</span>
                 {#if p.verify}<em>Verify</em>{/if}
               </button>
@@ -386,7 +308,7 @@
             <span class="pi"><Gamepad2 size={18} /></span>
             <div>
               <strong>Steam perks {#if me.perks?.includes('steam')}<span class="on-badge"><Check size={12} /> Active</span>{/if}</strong>
-              <p>A verified Steam account gets the Steam badge on your profile and full online multiplayer in Shroud's games.</p>
+              <p>A verified Steam account shows the Steam badge on your profile.</p>
             </div>
           </div>
         {:else if section === 'devices'}
@@ -406,7 +328,7 @@
           </div>
         {:else if section === 'sync'}
           <h3>Sync</h3>
-          <p class="lead">Keep Shroud the same on every device you sign in on.</p>
+          <p class="lead">Keep Veil the same on every device you sign in on.</p>
           <div class="panel">
             {#each [['settings', 'Settings', 'Theme, background, layout and the rest of Settings.'], ['library', 'Pins and bookmarks', 'Combined from every device.'], ['history', 'History', 'Your browsing history, on all devices.']] as [k, label, desc] (k)}
               <div class="srow">
@@ -436,7 +358,7 @@
 {#if manual}
   <Modal onclose={() => (manual = null)} width={380} label="Add account">
     <div class="mm">
-      <div class="mh"><Brand kind={manual.kind} size={24} /><strong>{LINK_NAMES[manual.kind]}</strong></div>
+      <div class="mh"><Brand kind={manual.kind} size={24} color={false} /><strong>{LINK_NAMES[manual.kind]}</strong></div>
       <p class="hint">Shown on your profile without a check, since it can't be verified here.</p>
       <input class="field" bind:value={manual.name} placeholder={manual.kind === 'website' ? 'example.com' : 'Your username there'} />
       <div class="row end">
@@ -461,6 +383,12 @@
     flex: 1;
     min-width: 0;
     max-width: 900px;
+  }
+  .page.embedded {
+    position: static;
+    padding: 0;
+    overflow: visible;
+    background: none;
   }
   .out {
     display: flex;
@@ -758,15 +686,15 @@
   }
   .ver {
     display: inline-grid;
-    color: #6bc5ff;
+    color: var(--text);
   }
   .cur {
     font-size: 11px;
     font-weight: 600;
     padding: 1px 7px;
     border-radius: 99px;
-    background: color-mix(in srgb, #3ecf7a 18%, transparent);
-    color: #6ee7a8;
+    background: var(--raised);
+    color: var(--text);
   }
   .provs {
     display: grid;
@@ -801,8 +729,8 @@
     font-weight: 600;
     padding: 2px 7px;
     border-radius: 99px;
-    background: color-mix(in srgb, #6bc5ff 16%, transparent);
-    color: #8fd3ff;
+    background: var(--raised);
+    color: var(--muted);
   }
   .prov.done {
     opacity: 0.5;
@@ -813,8 +741,8 @@
     margin-top: 22px;
     padding: 16px;
     border-radius: 14px;
-    background: linear-gradient(135deg, color-mix(in srgb, #1b2838 80%, transparent), color-mix(in srgb, #2a475e 60%, transparent));
-    border: 1px solid color-mix(in srgb, #66c0f4 25%, transparent);
+    background: var(--surface);
+    border: 1px solid var(--line);
   }
   .pi {
     display: grid;
@@ -823,8 +751,8 @@
     height: 36px;
     flex: none;
     border-radius: 10px;
-    background: rgba(102, 192, 244, 0.15);
-    color: #66c0f4;
+    background: var(--surface2);
+    color: var(--text);
   }
   .perk p {
     margin: 3px 0 0;
@@ -838,8 +766,8 @@
     font-size: 11px;
     padding: 1px 7px;
     border-radius: 99px;
-    background: rgba(102, 192, 244, 0.18);
-    color: #8fd3ff;
+    background: var(--text);
+    color: var(--bg);
   }
   .srow {
     display: flex;

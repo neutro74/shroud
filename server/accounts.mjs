@@ -65,37 +65,36 @@ const USERNAME = /^[a-z0-9_.]{2,32}$/;
 const RESERVED = new Set(['admin', 'administrator', 'shroud', 'system', 'support', 'mod', 'moderator', 'everyone', 'here', 'root']);
 const ROLES = new Set(['member', 'admin']);
 
-export const EFFECTS = ['none', 'sparkles', 'snow', 'aurora', 'embers', 'stars', 'rain', 'hearts', 'glitch', 'waves'];
-export const DECORATIONS = ['none', 'ring', 'glow', 'orbit', 'halo', 'flame', 'pulse'];
-export const NAME_STYLES = ['plain', 'gradient', 'glow', 'shimmer', 'rainbow'];
 const STATUSES = new Set(['online', 'idle', 'dnd', 'invisible']);
 
 const hex = (v, fallback) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : fallback);
 const text = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, max) : '');
 const mediaId = (v) => (typeof v === 'string' && /^[a-f0-9]{32}$/.test(v) && existsSync(join(MEDIA_DIR, v)) ? v : null);
+const isVideo = (id) => !!id && q('SELECT type FROM media WHERE id = ?').get(id)?.type?.startsWith('video/');
 
+// A profile: picture and banner (images, GIFs or short videos), bio, pronouns and status.
+const PROFILE_KEYS = ['bio', 'pronouns', 'avatar', 'avatarVideo', 'banner', 'bannerVideo', 'status', 'customStatus'];
 function cleanProfile(p, old = {}) {
-  const out = { ...old };
+  const out = Object.fromEntries(Object.entries(old).filter(([k]) => PROFILE_KEYS.includes(k)));
   if ('bio' in p) out.bio = text(p.bio, 300);
   if ('pronouns' in p) out.pronouns = text(p.pronouns, 40);
-  if ('avatar' in p) out.avatar = p.avatar ? mediaId(p.avatar) : null;
-  if ('banner' in p) out.banner = p.banner ? mediaId(p.banner) : null;
-  if ('bannerColor' in p) out.bannerColor = hex(p.bannerColor, '#2a2a33');
-  if ('theme' in p) out.theme = Array.isArray(p.theme) && p.theme.length ? [hex(p.theme[0], '#1b1b22'), hex(p.theme[1] ?? p.theme[0], '#1b1b22')] : null;
-  if ('accent' in p) out.accent = hex(p.accent, null);
-  if ('effect' in p) out.effect = EFFECTS.includes(p.effect) ? p.effect : 'none';
-  if ('decoration' in p) out.decoration = DECORATIONS.includes(p.decoration) ? p.decoration : 'none';
-  if ('nameStyle' in p) out.nameStyle = NAME_STYLES.includes(p.nameStyle) ? p.nameStyle : 'plain';
-  if ('nameColors' in p) out.nameColors = Array.isArray(p.nameColors) ? p.nameColors.slice(0, 3).map((c) => hex(c, '#ffffff')) : [];
+  if ('avatar' in p) {
+    out.avatar = p.avatar ? mediaId(p.avatar) : null;
+    out.avatarVideo = isVideo(out.avatar);
+  }
+  if ('banner' in p) {
+    out.banner = p.banner ? mediaId(p.banner) : null;
+    out.bannerVideo = isVideo(out.banner);
+  }
   if ('status' in p) out.status = STATUSES.has(p.status) ? p.status : 'online';
   if ('customStatus' in p) out.customStatus = text(p.customStatus, 80);
-  if ('emoji' in p) out.emoji = text(p.emoji, 16);
   return out;
 }
 
 const parseProfile = (row) => {
   try {
-    return JSON.parse(row.profile || '{}');
+    const p = JSON.parse(row.profile || '{}');
+    return Object.fromEntries(Object.entries(p).filter(([k]) => PROFILE_KEYS.includes(k)));
   } catch {
     return {};
   }
@@ -208,14 +207,16 @@ const MAGIC = [
   ['image/jpeg', (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
   ['image/gif', (b) => b.subarray(0, 4).toString('latin1') === 'GIF8'],
   ['image/webp', (b) => b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP'],
+  ['video/webm', (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3],
+  ['video/mp4', (b) => b.subarray(4, 8).toString('latin1') === 'ftyp'],
 ];
-export const MAX_MEDIA = 6 * 1024 * 1024;
+export const MAX_MEDIA = 10 * 1024 * 1024;
 
 export function saveMedia(userId, body) {
   if (!body?.length) fail(400, 'Nothing uploaded.');
-  if (body.length > MAX_MEDIA) fail(413, 'Images can be up to 6 MB.');
+  if (body.length > MAX_MEDIA) fail(413, 'Files can be up to 10 MB.');
   const type = MAGIC.find(([, ok]) => ok(body))?.[0];
-  if (!type) fail(415, 'Only PNG, JPEG, GIF or WebP images.');
+  if (!type) fail(415, 'Only PNG, JPEG, GIF or WebP images, or MP4 or WebM videos.');
   const id = randomBytes(16).toString('hex');
   writeFileSync(join(MEDIA_DIR, id), body);
   q('INSERT INTO media (id, user, type, size, created) VALUES (?, ?, ?, ?, ?)').run(id, userId, type, body.length, Date.now());
@@ -249,7 +250,7 @@ export const routes = {
     tx(() => {
       q('INSERT INTO users (id, username, display, pass, role, created, seen, invite, profile) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
         id, username, display, hashPassword(password), inv.role, now, now, inv.code ?? 'relay-key',
-        JSON.stringify({ status: 'online', bannerColor: '#2a2a33', effect: 'none', decoration: 'none', nameStyle: 'plain' }),
+        JSON.stringify({ status: 'online' }),
       );
       if (inv.code) q('UPDATE invites SET uses = uses + 1 WHERE code = ?').run(inv.code);
     });

@@ -50,7 +50,7 @@ export const EVERYDAY = [
   ),
   fn(
     'timer',
-    'Start a timer or reminder that pops up in Shroud with a sound when it ends, list running timers, or cancel one. Give seconds, or at (a clock time like "15:30").',
+    'Start a timer or reminder that pops up in Veil with a sound when it ends, list running timers, or cancel one. Give seconds, or at (a clock time like "15:30").',
     { action: { type: 'string', enum: ['start', 'list', 'cancel'] }, seconds: { type: 'number' }, at: { type: 'string' }, label: { type: 'string' }, id: { type: 'integer' } },
     ['action'],
   ),
@@ -633,7 +633,7 @@ function timer(a) {
   }, ms);
   timers.set(id, { end: Date.now() + ms, label, handle });
   const at = new Date(Date.now() + ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  return `Timer #${id}${label ? ` “${label}”` : ''} set for ${fmtLeft(ms)} (ends at ${at}). It rings while Shroud stays open.`;
+  return `Timer #${id}${label ? ` “${label}”` : ''} set for ${fmtLeft(ms)} (ends at ${at}). It rings while Veil stays open.`;
 }
 
 /* ---------- lookups through the relay ---------- */

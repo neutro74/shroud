@@ -1,0 +1,277 @@
+<script>
+  // The Shards menu: rest the pointer on the bottom edge (or press Alt+`) and a panel rises from it, with the
+  // six Shards in a grid and quick actions in the bar beneath. A faint handle marks where it lives.
+  import { fly, fade, scale } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
+  import { ui, settings } from '../lib/state.svelte.js';
+  import { SHARDS, go, openApp, openSettings } from '../lib/shards.js';
+  import { account } from '../lib/account.svelte.js';
+  import { chat } from '../lib/chat.svelte.js';
+  import { toggleCloak } from '../lib/cloak.svelte.js';
+  import { voice, leaveVoice } from '../lib/voice.svelte.js';
+  import Avatar from './profile/Avatar.svelte';
+  import EdgePanel from './ui/EdgePanel.svelte';
+  import Status from './profile/Status.svelte';
+  import { slide } from 'svelte/transition';
+  import { updateMe, logout } from '../lib/account.svelte.js';
+  import { Ghost, Sparkles, PhoneOff, X, ChevronUp, ChevronLeft, Palette, LogOut, Plus, Maximize, Minimize, Sun, Moon, Mic, MicOff } from '@lucide/svelte';
+  import { newTab } from '../lib/tabs.svelte.js';
+  import { setMuted } from '../lib/voice.svelte.js';
+  import { tip } from '../lib/tooltip.js';
+
+  let open = $state(false);
+  let timer;
+  const shards = $derived(SHARDS.filter((s) => !s.feature || account.features?.[s.feature] !== false));
+  const alerts = $derived(Object.entries(chat.unread).filter(([id, u]) => u.mention || id.startsWith('d_')).reduce((n, [, u]) => n + u.n, 0));
+  const me = $derived(account.user);
+  const st = $derived(me?.profile?.status === 'invisible' ? 'offline' : me?.profile?.status || 'online');
+
+  let you = $state(false);
+  let full = $state(!!document.fullscreenElement);
+  const STATUSES = [['online', 'Online'], ['idle', 'Idle'], ['dnd', 'Busy'], ['invisible', 'Invisible']];
+  const dark = $derived(settings.theme !== 'light');
+  function toggleFull() {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  async function setStatus(v) {
+    if (me) me.profile.status = v;
+    updateMe({ profile: { status: v } }).catch(() => {});
+  }
+  $effect(() => {
+    if (!open) you = false;
+  });
+
+  function show() {
+    clearTimeout(timer);
+    open = true;
+  }
+  function hideSoon(ms = 280) {
+    clearTimeout(timer);
+    timer = setTimeout(() => (open = false), ms);
+  }
+  function pick(id) {
+    go(id);
+    open = false;
+  }
+  function onKey(e) {
+    if (e.altKey && e.code === 'Backquote') {
+      e.preventDefault();
+      open = !open;
+      return;
+    }
+    if (e.altKey && e.shiftKey && !e.ctrlKey) {
+      const n = /^Digit([1-6])$/.exec(e.code);
+      if (n && shards[Number(n[1]) - 1]) {
+        e.preventDefault();
+        pick(shards[Number(n[1]) - 1].id);
+      }
+    }
+    if (open && e.key === 'Escape') open = false;
+  }
+</script>
+
+<svelte:window onkeydown={onKey} />
+<svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
+
+<div class="edge" onpointerenter={show} role="presentation"></div>
+{#if !open}
+  <button class="handle" onclick={show} aria-label="Shards" transition:fade={{ duration: 200 }}><i></i></button>
+{/if}
+
+{#if open}
+  <div class="scrim" transition:fade={{ duration: 240 }} onpointerdown={() => (open = false)} role="presentation"></div>
+  <EdgePanel edge="bottom" radius={28} class="shards-panel" label="Shards" onpointerenter={show} onpointerleave={() => hideSoon()}>
+    <div class="inner">
+      <div class="grid">
+        {#each shards as s, i (s.id)}
+          <button class="tile" class:on={ui.space === s.id} style:--i={i} onclick={() => pick(s.id)} title="Alt+Shift+{i + 1}">
+            <s.icon size={26} strokeWidth={1.5} />
+            <span>{s.label}</span>
+            {#if s.id === 'chat' && alerts}<i class="badge" in:scale>{alerts > 9 ? '9+' : alerts}</i>{/if}
+          </button>
+        {/each}
+      </div>
+      <!-- One centred row: quick actions, or (from your picture) your status, profile and sign out. -->
+      <div class="row-wrap">
+        {#if you && me}
+          <div class="row" in:fly={{ y: 8, duration: 240, easing: cubicOut }}>
+            <button class="ib" onclick={() => (you = false)} use:tip={'Back'}><ChevronLeft size={17} strokeWidth={1.8} /></button>
+            {#each STATUSES as [v, label] (v)}
+              <button class="ib st" class:lit={(me.profile?.status || 'online') === v} onclick={() => setStatus(v)} use:tip={label}><Status status={v} size={12} /></button>
+            {/each}
+            <button class="ib" use:tip={'Edit profile'} onclick={() => ((open = false), openSettings('profile'))}><Palette size={17} strokeWidth={1.7} /></button>
+            <button class="ib bad" use:tip={'Sign out'} onclick={logout}><LogOut size={17} strokeWidth={1.7} /></button>
+          </div>
+        {:else}
+          <div class="row" in:fly={{ y: 8, duration: 240, easing: cubicOut }}>
+            <button class="ib" use:tip={'New tab'} onclick={() => ((open = false), newTab(), go('browse'))}><Plus size={18} strokeWidth={1.7} /></button>
+            <button class="ib" use:tip={'Ask the assistant'} onclick={() => ((open = false), openApp('ai'))}><Sparkles size={17} strokeWidth={1.7} /></button>
+            <button class="ib" class:lit={settings.cloak.enabled} use:tip={settings.cloak.enabled ? 'Cloak on' : 'Cloak off'} onclick={toggleCloak}><Ghost size={17} strokeWidth={1.7} /></button>
+            <button class="ib" use:tip={full ? 'Leave full screen' : 'Full screen'} onclick={toggleFull}>{#if full}<Minimize size={17} strokeWidth={1.7} />{:else}<Maximize size={17} strokeWidth={1.7} />{/if}</button>
+            <button class="ib" use:tip={dark ? 'Light theme' : 'Dark theme'} onclick={() => (settings.theme = dark ? 'light' : 'dark')}>{#if dark}<Sun size={17} strokeWidth={1.7} />{:else}<Moon size={17} strokeWidth={1.7} />{/if}</button>
+            {#if voice.channel}
+              <button class="ib" class:lit={voice.muted} use:tip={voice.muted ? 'Unmute' : 'Mute'} onclick={() => setMuted(!voice.muted)} in:scale>{#if voice.muted}<MicOff size={17} strokeWidth={1.7} />{:else}<Mic size={17} strokeWidth={1.7} />{/if}</button>
+              <button class="ib bad" use:tip={'Leave voice'} onclick={() => leaveVoice()} in:scale><PhoneOff size={17} strokeWidth={1.7} /></button>
+            {/if}
+            {#if me}
+              <button class="ib me" onclick={() => (you = true)} use:tip={me.display}>
+                <Avatar user={{ ...me, status: st }} size={26} status ring="var(--chrome-solid)" />
+              </button>
+            {/if}
+          </div>
+        {/if}
+      </div>
+    </div>
+  </EdgePanel>
+{/if}
+
+<style>
+  .edge {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 6px;
+    z-index: 860;
+  }
+  .handle {
+    position: fixed;
+    left: 50%;
+    bottom: 2px;
+    translate: -50% 0;
+    z-index: 861;
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 12px;
+  }
+  .handle i {
+    width: 44px;
+    height: 4px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--text) 22%, transparent);
+    transition:
+      width 260ms var(--spring),
+      background 200ms;
+  }
+  .handle:hover i {
+    width: 68px;
+    background: color-mix(in srgb, var(--text) 45%, transparent);
+  }
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 862;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.12) 60%);
+  }
+  :global(.shards-panel) {
+    left: 50%;
+    translate: -50% 0;
+    width: min(520px, calc(100vw - 80px));
+  }
+  .inner {
+    padding: 14px 14px 12px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 104px;
+    border-radius: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 550;
+    animation: up 460ms var(--spring) both;
+    animation-delay: calc(60ms + var(--i) * 30ms);
+    transition:
+      background var(--t-fast),
+      color var(--t-fast),
+      transform 260ms var(--spring);
+  }
+  @keyframes up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+  }
+  .tile:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .tile:active {
+    transform: scale(0.95);
+  }
+  .tile.on {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+    color: var(--text);
+  }
+  .badge {
+    position: absolute;
+    top: 18px;
+    left: calc(50% + 10px);
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    display: grid;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--text);
+    color: var(--bg);
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .row-wrap {
+    position: relative;
+    height: 48px;
+    margin-top: 8px;
+    animation: up 460ms var(--spring) both;
+    animation-delay: 240ms;
+  }
+  .row {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .ib {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    color: var(--muted);
+    transition:
+      background var(--t-fast),
+      color var(--t-fast),
+      transform 220ms var(--spring);
+  }
+  .ib:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .ib:active {
+    transform: scale(0.9);
+  }
+  .ib.lit {
+    background: var(--text);
+    color: var(--bg);
+  }
+  .ib.bad:hover {
+    color: #ff8f8f;
+  }
+  .ib.me {
+    margin-left: 8px;
+  }
+</style>

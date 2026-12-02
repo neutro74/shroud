@@ -43,7 +43,7 @@ export async function api(method, path, body, { type, signal } = {}) {
       if (getKey()) signedOut('Your session ended. Sign in again.');
       throw new ApiError(401, 'Sign in first.');
     }
-    throw new ApiError(0, navigator.onLine ? 'Could not reach the Shroud server.' : 'You are offline.');
+    throw new ApiError(0, navigator.onLine ? 'Could not reach the Veil server.' : 'You are offline.');
   }
   const text = r.body ? await new Response(r.body).text() : '';
   let json = {};
@@ -145,12 +145,16 @@ async function afterSignIn(fresh = false) {
 
 /* ---------- images ---------- */
 
-// Avatars and banners are scaled and re-encoded here (GIFs stay as they are, to keep animation).
+// Pictures are scaled and re-encoded here. GIFs, WebPs (which may be animated) and short MP4/WebM videos are
+// sent as they are, so animated pictures and banners keep moving.
 // fit: keep the whole picture, shrunk to fit inside width × height (chat images); otherwise crop to fill it.
 export async function uploadImage(file, { width, height, fit = false }) {
-  if (!file?.type?.startsWith('image/')) throw new Error('Choose an image.');
+  const type = file?.type ?? '';
+  if (!type.startsWith('image/') && !/^video\/(mp4|webm)$/.test(type)) throw new Error('Choose an image, a GIF or a short MP4 or WebM video.');
   let blob = file;
-  if (file.type !== 'image/gif') {
+  if (type.startsWith('video/') || type === 'image/gif' || type === 'image/webp') {
+    if (file.size > 10 * 1024 * 1024) throw new Error('That file is over 10 MB.');
+  } else {
     const bmp = await createImageBitmap(file);
     if (fit) {
       const k = Math.min(1, width / bmp.width, height / bmp.height);
@@ -163,7 +167,7 @@ export async function uploadImage(file, { width, height, fit = false }) {
     const c = new OffscreenCanvas(width, height);
     c.getContext('2d').drawImage(bmp, (width - w) / 2, (height - h) / 2, w, h);
     blob = await c.convertToBlob({ type: 'image/webp', quality: 0.9 });
-  } else if (file.size > 6 * 1024 * 1024) throw new Error('GIFs can be up to 6 MB.');
+  }
   const r = await api('POST', '/media', blob, { type: blob.type });
   return r.id;
 }
@@ -357,7 +361,7 @@ export function linkPopup(url) {
   const w = 520;
   const h = 680;
   const win = window.open(url, 'shroud-link', `popup,width=${w},height=${h},left=${Math.round(screen.width / 2 - w / 2)},top=${Math.round(screen.height / 2 - h / 2)}`);
-  if (!win) toast('Allow popups for Shroud to link accounts', { icon: 'alert' });
+  if (!win) toast('Allow popups for Veil to link accounts', { icon: 'alert' });
   return new Promise((resolve) => {
     const onMsg = (e) => {
       if (e.data && 'shroudLink' in e.data) done(!!e.data.shroudLink);

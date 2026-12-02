@@ -4,6 +4,7 @@
   import { themeById, accentHex } from '../lib/themes.js';
   import { SCENES, scenePalette } from '../lib/backgrounds/index.js';
   import { fileUrl } from '../lib/db.js';
+  import { mediaUrl } from '../lib/account.svelte.js';
 
   let { quiet = false } = $props();
 
@@ -39,11 +40,13 @@
 
   $effect(() => {
     const id = bg.customId;
-    if (bg.kind !== 'custom' || !id) {
+    const remote = bg.customMedia;
+    if (bg.kind !== 'custom' || (!id && !remote)) {
       customUrl = null;
       return;
     }
-    fileUrl(id).then((u) => (customUrl = u));
+    // This device's copy if it has one, else the copy on the account.
+    (id ? fileUrl(id) : Promise.resolve(null)).then((u) => (customUrl = u ?? (remote ? mediaUrl(remote) : null)));
   });
 </script>
 

@@ -23,6 +23,8 @@
   import CloakOverlay from './components/CloakOverlay.svelte';
   import Gate from './components/Gate.svelte';
   import Announcement from './components/Announcement.svelte';
+  import ShardMenu from './components/ShardMenu.svelte';
+  import ShardView from './components/ShardView.svelte';
   import { account, checkSession } from './lib/account.svelte.js';
   import { startLive } from './lib/chat.svelte.js';
   import { watchUpdates } from './lib/updates.js';
@@ -102,13 +104,13 @@
   });
 </script>
 
-<Background quiet={onSite} />
+<Background quiet={onSite && ui.space === 'browse'} />
 
 {#if !signedIn}
   <Gate />
 {:else}
 <div class="desk" in:fade={{ duration: 420 }}>
-  <div class="window" role="application">
+  <div class="window" class:away={ui.space !== 'browse'} inert={ui.space !== 'browse'} role="application">
     {#if !sidebar}<TopBar />{/if}
     <Toolbar />
     {#if !sidebar}<BookmarksBar />{/if}
@@ -132,7 +134,9 @@
 
     </div>
   </div>
+  <ShardView />
 </div>
+<ShardMenu />
 {/if}
 
 <Menu />
@@ -158,6 +162,17 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    transition:
+      opacity 280ms var(--ease),
+      transform 340ms var(--glide),
+      filter 280ms var(--ease);
+  }
+  /* Another Shard is showing: the browser steps back but keeps running. */
+  .window.away {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(6px);
+    pointer-events: none;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
   .window > :global(.toolbar),

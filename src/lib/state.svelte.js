@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = {
   radius: 14,
   motion: 'full',
   font: 'geist',
-  background: { kind: 'constellation', intensity: 1, customId: null, customType: null, fit: 'cover', dim: 0.25, blur: 0 },
+  background: { kind: 'constellation', intensity: 1, customId: null, customType: null, customMedia: null, fit: 'cover', dim: 0.25, blur: 0 },
   engine: 'scramjet',
   transport: 'auto',
   wisp: '',
@@ -22,6 +22,16 @@ export const DEFAULT_SETTINGS = {
   pageScrollbars: 'hidden',
   fullUrl: false,
   weather: { places: [], units: 'auto', current: 0 },
+  // The Home Shard's widgets, in order: type and size ('s' 1×1, 'm' 2×1, 'l' 2×2).
+  widgets: [
+    { id: 'w1', type: 'clock', size: 'm' },
+    { id: 'w2', type: 'weather', size: 's' },
+    { id: 'w3', type: 'chat', size: 's' },
+    { id: 'w4', type: 'assistant', size: 'm' },
+    { id: 'w5', type: 'tabs', size: 'm' },
+    { id: 'w6', type: 'calendar', size: 's' },
+    { id: 'w7', type: 'notes', size: 's' },
+  ],
   ai: { effort: 'low', browse: true, showThinking: true, memory: true, persona: { name: '', about: '', tone: 'default', custom: '' } },
   search: { engine: 'google', suggestions: true },
   home: { clock: true, seconds: false, h24: false, shortcuts: true, greeting: false },
@@ -126,6 +136,10 @@ export const history = $state(load('history', { items: [] }));
 export const live = $state({});
 
 export const ui = $state({
+  // Which Shard is showing ('home', 'browse', 'chat', 'games', 'apps', 'settings'), the open app, and a section within.
+  space: 'home',
+  app: null,
+  section: '',
   focusHome: 0,
   focusAddress: 0,
   // Which panel the right rail has open: 'bookmarks', 'history', 'devtools', 'settings' or null.
@@ -176,7 +190,7 @@ export function exportData() {
 
 export function importData(json) {
   const data = JSON.parse(json);
-  if (!data || data.shroud !== 1) throw new Error('Not a Shroud backup');
+  if (!data || data.shroud !== 1) throw new Error('Not a Veil backup');
   if (data.settings) Object.assign(settings, merge(DEFAULT_SETTINGS, data.settings));
   if (data.library) Object.assign(library, merge({ pins: [], bookmarks: [] }, data.library));
   if (data.session) {

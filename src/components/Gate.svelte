@@ -62,10 +62,7 @@
 </script>
 
 <div class="gate" transition:fade={{ duration: 400 }}>
-  <div class="sky" aria-hidden="true">
-    <i class="b1"></i><i class="b2"></i><i class="b3"></i>
-    <span class="grain"></span>
-  </div>
+  <div class="vignette" aria-hidden="true"></div>
 
   {#if account.status === 'checking'}
     <div class="checking" in:fade={{ duration: 300, delay: 200 }}>
@@ -75,14 +72,14 @@
     <div class="col">
       <div class="brand" in:fly={{ y: -14, duration: 640, easing: cubicOut }}>
         <span class="mark"><Logo size={40} /></span>
-        <h1>Shroud</h1>
+        <h1>Veil</h1>
       </div>
 
       {#if account.status === 'offline'}
         <div class="card" in:scale={{ start: 0.96, duration: 360, easing: cubicOut }}>
           <div class="pad">
-            <h2>Can’t reach Shroud</h2>
-            <p class="sub">{account.error || 'The Shroud server did not answer.'}</p>
+            <h2>Can’t reach Veil</h2>
+            <p class="sub">{account.error || 'The Veil server did not answer.'}</p>
             <button class="go" onclick={() => ((account.status = 'checking'), checkSession())}><RotateCw size={16} /> Try again</button>
           </div>
         </div>
@@ -166,65 +163,14 @@
     place-items: center;
     padding: 24px;
     overflow: hidden;
-    background: #07070b;
+    background: transparent;
   }
-  /* Slow-drifting light behind everything. */
-  .sky {
+  /* Veil's own live background shows through, darkened toward the edges so the card stands out. */
+  .vignette {
     position: absolute;
     inset: 0;
     pointer-events: none;
-  }
-  .sky i {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(90px);
-    opacity: 0.55;
-  }
-  .b1 {
-    width: 620px;
-    height: 620px;
-    left: calc(50% - 560px);
-    top: calc(50% - 420px);
-    background: radial-gradient(circle, #5b4bff, transparent 65%);
-    animation: d1 22s ease-in-out infinite alternate;
-  }
-  .b2 {
-    width: 560px;
-    height: 560px;
-    left: calc(50% + 40px);
-    top: calc(50% - 160px);
-    background: radial-gradient(circle, #c24bd6, transparent 65%);
-    animation: d2 26s ease-in-out infinite alternate;
-  }
-  .b3 {
-    width: 520px;
-    height: 520px;
-    left: calc(50% - 300px);
-    top: calc(50% + 60px);
-    background: radial-gradient(circle, #2a8cff, transparent 65%);
-    opacity: 0.4;
-    animation: d3 30s ease-in-out infinite alternate;
-  }
-  @keyframes d1 {
-    to {
-      transform: translate(160px, 90px) scale(1.15);
-    }
-  }
-  @keyframes d2 {
-    to {
-      transform: translate(-180px, 70px) scale(0.9);
-    }
-  }
-  @keyframes d3 {
-    to {
-      transform: translate(120px, -140px) scale(1.2);
-    }
-  }
-  .grain {
-    position: absolute;
-    inset: 0;
-    opacity: 0.06;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background: radial-gradient(ellipse 70% 70% at 50% 45%, transparent 0%, rgba(0, 0, 0, 0.55) 100%);
   }
   .checking {
     position: relative;
@@ -254,7 +200,7 @@
     background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow:
-      0 20px 50px -14px rgba(91, 75, 255, 0.6),
+      0 20px 50px -14px rgba(0, 0, 0, 0.7),
       inset 0 1px 0 rgba(255, 255, 255, 0.2);
     backdrop-filter: blur(10px);
   }
@@ -277,7 +223,7 @@
   .card {
     width: 100%;
     border-radius: 26px;
-    background: rgba(18, 18, 26, 0.62);
+    background: rgba(16, 17, 23, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.09);
     box-shadow:
       0 40px 100px -30px rgba(0, 0, 0, 0.8),
@@ -358,10 +304,10 @@
       color 200ms;
   }
   .f:focus-within {
-    border-color: rgba(160, 150, 255, 0.55);
+    border-color: rgba(255, 255, 255, 0.32);
     background: rgba(255, 255, 255, 0.06);
-    box-shadow: 0 0 0 4px rgba(120, 105, 255, 0.14);
-    color: rgba(200, 192, 255, 0.9);
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.06);
+    color: rgba(255, 255, 255, 0.85);
   }
   .f input {
     flex: 1;
@@ -414,9 +360,9 @@
     margin: 12px 0 0;
     padding: 10px 12px;
     border-radius: 12px;
-    background: rgba(255, 90, 100, 0.12);
-    border: 1px solid rgba(255, 90, 100, 0.25);
-    color: #ffb1b7;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f1f1f5;
     font-size: 13px;
   }
   .go {
@@ -442,9 +388,9 @@
   }
   .go.ready,
   .card:not(form) .go {
-    background: linear-gradient(135deg, #f4f3ff, #d9d4ff);
-    color: #12101f;
-    box-shadow: 0 14px 34px -14px rgba(160, 150, 255, 0.8);
+    background: #f1f1f5;
+    color: #0c0d12;
+    box-shadow: 0 14px 34px -14px rgba(255, 255, 255, 0.35);
   }
   .go.ready::after {
     content: '';
@@ -473,8 +419,8 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    border: 2px solid rgba(18, 16, 31, 0.2);
-    border-top-color: #12101f;
+    border: 2px solid rgba(12, 13, 18, 0.2);
+    border-top-color: #0c0d12;
     animation: spin 700ms linear infinite;
   }
   @keyframes spin {

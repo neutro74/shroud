@@ -1,6 +1,7 @@
 import { session, settings, library, history, live, ui, uid, toast } from './state.svelte.js';
 import { HOME, resolveInput } from './url.js';
 import { isInternal, pageOf } from './pages.js';
+import { goUrl } from './shards.js';
 
 export const GROUP_COLORS = ['#5b8cff', '#9b87ff', '#36bfc6', '#45c07f', '#eba23a', '#ef6b6b', '#ef79a8', '#9b9b9b'];
 export const GROUP_COLOR_NAMES = { '#5b8cff': 'Blue', '#9b87ff': 'Violet', '#36bfc6': 'Teal', '#45c07f': 'Green', '#eba23a': 'Amber', '#ef6b6b': 'Red', '#ef79a8': 'Pink', '#9b9b9b': 'Grey' };
@@ -23,6 +24,8 @@ export function liveOf(id) {
 
 export function newTab(input = HOME, opts = {}) {
   const url = isInternal(input) ? input : resolveInput(input, settings.search.engine) ?? HOME;
+  // Shroud's spaces (shroud://chat …) open as spaces, not tabs.
+  if (url !== HOME && isInternal(url) && goUrl(url)) return activeTab();
   const active = activeTab();
   // Already on a blank tab: focus its search box rather than stacking another blank tab.
   if (url === HOME && active?.url === HOME && !opts.groupId && !opts.pinId && !opts.background) {
@@ -88,19 +91,12 @@ export function duplicate(id) {
   if (t) newTab(t.url, { groupId: t.groupId });
 }
 
-// Switches to the tab already showing one of Shroud's pages, or opens it.
-export function openPage(url) {
-  const name = url.split('/')[2];
-  const t = session.tabs.find((x) => x.url.split('/')[2] === name && x.url.startsWith('shroud://'));
-  if (t) activate(t.id);
-  else newTab(url);
-}
-
 export function navigate(id, input) {
   const tab = session.tabs.find((t) => t.id === id);
   if (!tab) return;
   const url = resolveInput(input, settings.search.engine);
   if (!url) return;
+  if (url !== HOME && isInternal(url) && goUrl(url)) return;
   tab.url = url;
   // Until the new page names itself, the tab shows its address, as browsers do.
   tab.title = pageOf(url)?.title ?? '';
@@ -237,7 +233,7 @@ export function restoreSession() {
     session.tabs = [];
     session.activeId = null;
   }
-  session.tabs = session.tabs.filter((t) => t && t.id && t.url);
+  session.tabs = session.tabs.filter((t) => t && t.id && t.url && (!isInternal(t.url) || t.url === HOME));
   for (const t of session.tabs) liveOf(t.id).awake = false;
   if (!session.tabs.length) newTab(HOME);
   else activate(session.activeId && session.tabs.some((t) => t.id === session.activeId) ? session.activeId : session.tabs[0].id);

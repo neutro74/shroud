@@ -115,7 +115,7 @@ export function activeTransport() {
     }
     const pick = await pickTransport();
     remember(pick);
-    if (pick === 'https') toast('This network blocks WebSockets, so Shroud is using its HTTPS relay', { icon: 'engine', duration: 5000 });
+    if (pick === 'https') toast('This network blocks WebSockets, so Veil is using its HTTPS relay', { icon: 'engine', duration: 5000 });
     return pick;
   })();
   return autoPick;

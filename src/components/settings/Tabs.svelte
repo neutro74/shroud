@@ -7,7 +7,7 @@
 </script>
 
 <Group>
-  <Row label="Reopen tabs on start" desc="Restores your tabs and groups when Shroud opens.">
+  <Row label="Reopen tabs on start" desc="Restores your tabs and groups when Veil opens.">
     <Switch bind:checked={settings.tabs.restore} />
   </Row>
   <Row label="New tabs open">

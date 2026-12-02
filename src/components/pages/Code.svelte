@@ -13,10 +13,10 @@
   import { Play, Square, Plus, Trash2, Pencil, FileCode2, Eraser, Download, PanelLeftClose, PanelLeft } from '@lucide/svelte';
 
   const LANGS = {
-    python: { name: 'Python', ext: 'py', editor: 'python', color: '#4b8bbe', start: 'name = input("What\'s your name? ")\nprint(f"Hello, {name}!")\n\n# numpy, pandas, matplotlib, scipy and sympy are installed.\nimport matplotlib.pyplot as plt\nplt.plot([1, 4, 2, 5, 3])\nplt.title("A plot")\nplt.show()\n' },
-    javascript: { name: 'JavaScript', ext: 'js', editor: 'js', color: '#f0db4f', start: 'const readline = require("readline");\nconst rl = readline.createInterface({ input: process.stdin });\n\nconsole.log("Type something:");\nrl.on("line", (line) => {\n  console.log(`You said: ${line}`);\n  rl.close();\n});\n' },
-    c: { name: 'C', ext: 'c', editor: 'cpp', color: '#a8b9cc', start: '#include <stdio.h>\n\nint main(void) {\n    char name[64];\n    printf("Name? ");\n    fflush(stdout);\n    scanf("%63s", name);\n    printf("Hello, %s!\\n", name);\n    return 0;\n}\n' },
-    cpp: { name: 'C++', ext: 'cpp', editor: 'cpp', color: '#659ad2', start: '#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> v{3, 1, 2};\n    for (int x : v) std::cout << x * x << "\\n";\n}\n' },
+    python: { name: 'Python', ext: 'py', editor: 'python', start: 'name = input("What\'s your name? ")\nprint(f"Hello, {name}!")\n\n# numpy, pandas, matplotlib, scipy and sympy are installed.\nimport matplotlib.pyplot as plt\nplt.plot([1, 4, 2, 5, 3])\nplt.title("A plot")\nplt.show()\n' },
+    javascript: { name: 'JavaScript', ext: 'js', editor: 'js', start: 'const readline = require("readline");\nconst rl = readline.createInterface({ input: process.stdin });\n\nconsole.log("Type something:");\nrl.on("line", (line) => {\n  console.log(`You said: ${line}`);\n  rl.close();\n});\n' },
+    c: { name: 'C', ext: 'c', editor: 'cpp', start: '#include <stdio.h>\n\nint main(void) {\n    char name[64];\n    printf("Name? ");\n    fflush(stdout);\n    scanf("%63s", name);\n    printf("Hello, %s!\\n", name);\n    return 0;\n}\n' },
+    cpp: { name: 'C++', ext: 'cpp', editor: 'cpp', start: '#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> v{3, 1, 2};\n    for (int x : v) std::cout << x * x << "\\n";\n}\n' },
   };
 
   const newFile = (lang, n = 1) => ({ id: crypto.randomUUID().slice(0, 8), name: `untitled${n > 1 ? n : ''}.${LANGS[lang].ext}`, lang, code: LANGS[lang].start, updated: Date.now() });
@@ -133,7 +133,7 @@
           {#if picking}
             <div class="pick" transition:fly={{ y: -4, duration: 160 }}>
               {#each Object.entries(LANGS) as [k, l] (k)}
-                <button onclick={() => add(k)}><i style:background={l.color}></i>{l.name}</button>
+                <button onclick={() => add(k)}>{l.name}<em>.{l.ext}</em></button>
               {/each}
             </div>
           {/if}
@@ -148,7 +148,7 @@
               <input class="ren" bind:value={renaming.name} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
             {:else}
               <button class="fn" onclick={() => (doc.data.current = f.id)} ondblclick={() => (renaming = { id: f.id, name: f.name })}>
-                <i style:background={LANGS[f.lang].color}></i>{f.name}
+                <FileCode2 size={13} strokeWidth={1.7} />{f.name}
               </button>
               <span class="fa">
                 <button use:tip={'Rename'} onclick={() => (renaming = { id: f.id, name: f.name })}><Pencil size={12} /></button>
@@ -200,7 +200,7 @@
       </div>
       <div class="tb">
         {#if !chunks.length && !runId}
-          <div class="hint">Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run. Programs run on Shroud's server with no internet access.</div>
+          <div class="hint">Press <kbd>Ctrl</kbd> <kbd>Enter</kbd> to run. Programs run on Veil's server with no internet access.</div>
         {:else}
           <Terminal {chunks} running={!!runId} oninput={send} />
         {/if}
@@ -266,12 +266,16 @@
   .pick button:hover {
     background: var(--hover);
   }
-  .pick i,
-  .fn i {
-    width: 8px;
-    height: 8px;
-    border-radius: 3px;
+  .pick em {
+    margin-left: auto;
+    font-style: normal;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--faint);
+  }
+  .fn :global(svg) {
     flex: none;
+    color: var(--faint);
   }
   .fl {
     flex: 1;
@@ -381,8 +385,8 @@
     min-width: 84px;
     padding: 0 14px;
     border-radius: 10px;
-    background: #2fb36a;
-    color: #fff;
+    background: var(--text);
+    color: var(--bg);
     font-weight: 600;
     overflow: hidden;
     transition:
@@ -400,7 +404,9 @@
     transform: scale(0.95);
   }
   .runb.stop {
-    background: #e5484d;
+    background: var(--surface2);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px var(--line);
   }
   .ed {
     flex: 0 0 auto;
@@ -446,10 +452,10 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: #7ee0a8;
+    color: var(--text);
   }
   .st.bad {
-    color: #ff9da6;
+    color: var(--muted);
   }
   .st.run {
     color: var(--muted);
@@ -458,7 +464,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #2fb36a;
+    background: var(--text);
     animation: blink 1s ease-in-out infinite;
   }
   @keyframes blink {

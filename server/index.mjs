@@ -95,7 +95,21 @@ const server = http.createServer((req, res) => {
       res.writeHead(404, corsFor(req));
       return res.end();
     }
-    res.writeHead(200, { ...corsFor(req), 'content-type': info.type, 'content-length': info.size, 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' });
+    const head = { ...corsFor(req), 'content-type': info.type, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff' };
+    // Videos (animated pictures and banners) are read in ranges.
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      let start = range[1] ? Number(range[1]) : info.size - Number(range[2]);
+      let end = range[1] && range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
+      if (start >= info.size || start > end) {
+        res.writeHead(416, { ...head, 'content-range': `bytes */${info.size}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${info.size}`, 'content-length': end - start + 1 });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(join(MEDIA_DIR, info.id), { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...head, 'content-length': info.size });
     if (req.method === 'HEAD') return res.end();
     return createReadStream(join(MEDIA_DIR, info.id)).pipe(res);
   }

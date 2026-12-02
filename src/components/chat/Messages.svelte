@@ -6,9 +6,8 @@
   import { account, uploadImage, mediaUrl } from '../../lib/account.svelte.js';
   import { toast } from '../../lib/state.svelte.js';
   import Message from './Message.svelte';
-  import EmojiPicker from './EmojiPicker.svelte';
   import Avatar from '../profile/Avatar.svelte';
-  import { Plus, Smile, SendHorizontal, X, Hash, AtSign, ImageUp } from '@lucide/svelte';
+  import { Plus, SendHorizontal, X } from '@lucide/svelte';
 
   let { channel, placeholder = 'Message', canModerate = false, readOnly = false, intro = null, onuser } = $props();
 
@@ -19,10 +18,10 @@
   let text = $state('');
   let reply = $state(null);
   let files = $state([]);
-  let picking = $state(false);
   let sending = $state(false);
   let stick = true;
   let flash = $state(null);
+  let shown = $state(false);
 
   $effect(() => {
     const c = channel;
@@ -30,7 +29,9 @@
     files = [];
     text = localStorage.getItem('shroud:draft:' + c) ?? '';
     stick = true;
-    if (!chat.messages[c]?.loaded) loadMessages(c).then(() => scrollDown(true));
+    // Shown once loaded and already at the bottom, so it fades in rather than jumping.
+    shown = !!chat.messages[c]?.loaded;
+    if (!shown) loadMessages(c).then(() => tick().then(() => (scrollDown(true), (shown = true))));
     else tick().then(() => scrollDown(true));
     markRead(c);
   });
@@ -172,17 +173,10 @@
 </script>
 
 <div class="msgs">
-  <div class="scroll" bind:this={scroller} onscroll={onScroll}>
+  <div class="scroll" class:shown bind:this={scroller} onscroll={onScroll}>
     {#if box?.loaded && !box.more}
       <div class="intro" in:fade>
         {#if intro}{@render intro()}{/if}
-      </div>
-    {/if}
-    {#if box?.loading && !box.loaded}
-      <div class="skel">
-        {#each Array(6) as _, i (i)}
-          <div class="sk" style:animation-delay="{i * 80}ms"><i></i><div><b style:width="{90 + ((i * 37) % 80)}px"></b><span style:width="{40 + ((i * 53) % 50)}%"></span></div></div>
-        {/each}
       </div>
     {/if}
     {#each items as m, i (m.id)}
@@ -241,21 +235,6 @@
           onkeydown={onKey}
           onpaste={(e) => e.clipboardData?.files?.length && (e.preventDefault(), addFiles(e.clipboardData.files))}
         ></textarea>
-        <div class="emo">
-          <button class="ib" onclick={(e) => (e.stopPropagation(), (picking = !picking))} aria-label="Emoji"><Smile size={18} /></button>
-          {#if picking}
-            <div class="ep">
-              <EmojiPicker
-                onpick={(e) => {
-                  text += e;
-                  picking = false;
-                  input.focus();
-                }}
-                onclose={() => (picking = false)}
-              />
-            </div>
-          {/if}
-        </div>
         <button class="sendb" class:on={text.trim() || files.length} onclick={submit} aria-label="Send"><SendHorizontal size={17} /></button>
       </div>
       {#if mention && candidates.length}
@@ -273,7 +252,6 @@
   {/if}
 </div>
 
-<svelte:window onpointerdown={() => picking && (picking = false)} />
 
 <style>
   .msgs {
@@ -288,6 +266,15 @@
     overflow-y: auto;
     overflow-x: hidden;
     padding-top: 16px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 320ms var(--ease),
+      transform 420ms var(--glide);
+  }
+  .scroll.shown {
+    opacity: 1;
+    transform: none;
   }
   .end {
     height: 10px;
@@ -310,41 +297,6 @@
     flex: 1;
     height: 1px;
     background: var(--line);
-  }
-  .skel {
-    padding: 10px 18px;
-  }
-  .sk {
-    display: flex;
-    gap: 14px;
-    margin-bottom: 20px;
-    animation: pulse 1.3s ease-in-out infinite;
-  }
-  .sk i {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--surface2);
-    flex: none;
-  }
-  .sk div {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 4px;
-  }
-  .sk b,
-  .sk span {
-    display: block;
-    height: 10px;
-    border-radius: 5px;
-    background: var(--surface2);
-  }
-  @keyframes pulse {
-    50% {
-      opacity: 0.5;
-    }
   }
   .typing {
     height: 22px;
@@ -523,15 +475,6 @@
   }
   .ib:active {
     transform: scale(0.9);
-  }
-  .emo {
-    position: relative;
-  }
-  .ep {
-    position: absolute;
-    right: 0;
-    bottom: 44px;
-    z-index: 30;
   }
   .sendb {
     display: grid;

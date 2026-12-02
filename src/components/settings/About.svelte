@@ -5,7 +5,7 @@
 </script>
 
 <Group>
-  <Row label="Shroud" desc="Version 0.1 · a web proxy that works like a browser.">
+  <Row label="Veil" desc="A private browser, chat, games and apps, in one tab.">
     <span class="logo"><Logo size={26} /></span>
   </Row>
   <Row label="Built on" stack>

@@ -1,38 +1,39 @@
 <script>
-  // A person's profile card, popped up beside whatever was clicked, with a message button.
-  import { scale } from 'svelte/transition';
-  import { cubicOut } from 'svelte/easing';
+  // A person's profile, coming out of the window's right edge with a message button.
   import ProfileCard from '../profile/ProfileCard.svelte';
+  import EdgePanel from '../ui/EdgePanel.svelte';
   import { openDm } from '../../lib/chat.svelte.js';
   import { account } from '../../lib/account.svelte.js';
   import { MessageSquare } from '@lucide/svelte';
 
-  let { user, x, y, onclose, role = null, extra = null } = $props();
-  let el = $state();
-  let pos = $state({ left: 0, top: 0 });
-  $effect(() => {
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    pos = { left: Math.max(8, Math.min(x, innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, innerHeight - r.height - 8)) };
-  });
+  let { user, onclose, role = null, extra = null } = $props();
+  let box = $state();
 </script>
 
-<svelte:window onpointerdown={(e) => !el?.contains(e.target) && onclose()} onkeydown={(e) => e.key === 'Escape' && onclose()} />
+<svelte:window onpointerdown={(e) => box && !box.contains(e.target) && !e.target.closest?.('.mem, .avb, .nb, .vu, .mea, .who, .rn') && onclose()} onkeydown={(e) => e.key === 'Escape' && onclose()} />
 
-<div class="pop" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px" transition:scale={{ start: 0.95, duration: 200, easing: cubicOut }}>
-  <ProfileCard {user} width={320} compact>
-    {#if role && role !== 'member'}<span class="role">{role === 'admin' ? 'Admin' : 'Moderator'}</span>{/if}
-    {#if extra}{@render extra()}{/if}
-    {#if user.id !== account.user?.id}
-      <button class="btn primary msg" onclick={() => (openDm(user.id), onclose())}><MessageSquare size={14} /> Message</button>
-    {/if}
-  </ProfileCard>
-</div>
+<EdgePanel edge="right" radius={26} class="user-panel" label="Profile">
+  <div class="wrap" bind:this={box}>
+    <ProfileCard {user} width={330}>
+      {#if role && role !== 'member'}<span class="role">{role === 'admin' ? 'Admin' : 'Moderator'}</span>{/if}
+      {#if extra}{@render extra()}{/if}
+      {#if user.id !== account.user?.id}
+        <button class="btn primary msg" onclick={() => (openDm(user.id), onclose())}><MessageSquare size={14} /> Message</button>
+      {/if}
+    </ProfileCard>
+  </div>
+</EdgePanel>
 
 <style>
-  .pop {
-    position: fixed;
-    z-index: 700;
+  :global(.user-panel) {
+    top: 50%;
+    translate: 0 -50%;
+  }
+  .wrap {
+    padding: 12px 12px 12px 14px;
+  }
+  .wrap :global(.card) {
+    border: 0;
   }
   .msg {
     flex: 1;

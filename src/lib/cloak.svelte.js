@@ -161,7 +161,7 @@ export function initCloak() {
         apply(c.title || p?.title || 'Google', c.icon || (p ? presetIcon(p.id) : LOGO));
       } else {
         const title = tab && !isInternal(tab.url) ? tab.title?.trim() || displayUrl(tab.url) : '';
-        const t = title && title !== 'Shroud' ? `${title} - Shroud` : 'Shroud';
+        const t = title && title !== 'Veil' ? `${title} - Veil` : 'Veil';
         apply(t, LOGO);
       }
     });
@@ -214,7 +214,7 @@ export function launchBlank() {
     return false;
   }
   const d = w.document;
-  d.title = lastTitle || 'Shroud';
+  d.title = lastTitle || 'Veil';
   setIcon(d, lastIcon || LOGO);
   const style = d.createElement('style');
   style.textContent = 'html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{border:0;width:100%;height:100%;display:block}';

@@ -18,7 +18,7 @@ async function check() {
     localStorage.setItem(KEY, j.url);
     if (j.version === here || offered === j.version) return;
     offered = j.version;
-    toast(`A new version of Shroud is out (${j.version})`, {
+    toast(`A new version of Veil is out (${j.version})`, {
       icon: 'engine',
       duration: 60 * 60_000,
       action: { label: 'Update', run: () => location.replace(j.url + location.hash) },

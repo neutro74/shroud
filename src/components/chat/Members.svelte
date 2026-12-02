@@ -33,7 +33,7 @@
               <Name user={u} size={13.5} weight={550} />
               {#if m.role === 'admin'}<ShieldCheck size={12} class="crown" />{:else if m.role === 'mod'}<Shield size={12} class="mod" />{/if}
             </span>
-            {#if u?.profile?.customStatus}<span class="cs">{u.profile.emoji ?? ''} {u.profile.customStatus}</span>{/if}
+            {#if u?.profile?.customStatus}<span class="cs">{u.profile.customStatus}</span>{/if}
           </span>
         </button>
       {/each}
@@ -91,11 +91,11 @@
     min-width: 0;
   }
   .top :global(.crown) {
-    color: #f0b232;
+    color: var(--text);
     flex: none;
   }
   .top :global(.mod) {
-    color: #6bc5ff;
+    color: var(--muted);
     flex: none;
   }
   .cs {

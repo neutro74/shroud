@@ -58,14 +58,14 @@ function personal() {
 function system() {
   const now = new Date();
   return [
-    "You are the assistant built into Shroud, a private web browser that runs inside a browser tab.",
+    "You are the assistant built into Veil, a private web browser and hangout that runs inside a browser tab.",
     `Today is ${now.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}, ${now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
     context(),
     'Use your tools rather than guessing: calculate for any arithmetic, get_time for the time or date anywhere, convert_units, dates, random, timer, weather, currency, define, and read_url to fetch a page or API without touching the user’s tabs (for quick lookups or a search results page like https://html.duckduckgo.com/html/?q=...).',
     settings.ai.browse
       ? 'You can also use the browser with your tools: open pages, search, read the current page, click, type, scroll, go back and switch tabs. Call read_page before clicking or typing, to get element numbers. When the user asks about "this page", read it first. Work step by step and stop once you have what you need.'
       : 'You cannot control the user’s tabs in this conversation, but read_url still works.',
-    'Answer concisely in Markdown. When you used web pages, name them with links.',
+    'Answer concisely in Markdown. When you used web pages, name them with links. Never use emoji.',
     personal(),
   ].join(' ');
 }
