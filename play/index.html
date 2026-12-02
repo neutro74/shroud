@@ -195,7 +195,12 @@ async function garrysWeb(root) {
   } catch {
     return fail('Garry’s Web couldn’t start here.');
   }
-  const p = new URLSearchParams({ edition: 'base' });
+  // The engine's size, from the window: Garry's Web would take the screen's when the window nearly fills it, and some
+  // browsers (Firefox's fingerprinting protection) report a made-up screen size, which stretched the picture.
+  const dpr = Math.max(1, devicePixelRatio || 1);
+  const k = Math.min(1, 1920 / (innerWidth * dpr), 1080 / (innerHeight * dpr));
+  const res = `${Math.max(640, Math.round(innerWidth * dpr * k)) & ~1}x${Math.max(480, Math.round(innerHeight * dpr * k)) & ~1}`;
+  const p = new URLSearchParams({ edition: 'base', res });
   if (q.get('player')) p.set('name', q.get('player'));
   if (q.get('steam')) p.set('steamid', q.get('steam'));
   const frame = document.createElement('iframe');
@@ -203,6 +208,29 @@ async function garrysWeb(root) {
   frame.allow = 'fullscreen; gamepad; autoplay; microphone; clipboard-read; clipboard-write; cross-origin-isolated; local-network-access; screen-wake-lock';
   frame.src = page + '?' + p;
   canvas.replaceWith(frame);
+  // Garry's Web's own chat (its overlay, corner notices and voice HUD) isn't part of Veil's player: hidden, and
+  // Shift+Tab (which opens it, taking the game's input) is kept from it.
+  let tamed = null;
+  const tame = () => {
+    let w, d;
+    try {
+      w = frame.contentWindow;
+      d = frame.contentDocument;
+    } catch {
+      return;
+    }
+    if (!d?.head || tamed === d) return;
+    tamed = d;
+    const st = d.createElement('style');
+    st.textContent = '.gw-overlay,.gw-toasts,.gw-overlay-badge,.gw-voicehud{display:none!important}';
+    d.head.append(st);
+    try { w.localStorage.setItem('garrys-wasm.overlay-hint', '1'); } catch {}
+    w.addEventListener('keydown', (e) => {
+      if (e.shiftKey && (e.code === 'Tab' || e.key === 'Tab') && !e.ctrlKey && !e.altKey && !e.metaKey) e.stopImmediatePropagation();
+    }, true);
+  };
+  frame.addEventListener('load', tame);
+  setInterval(tame, 300);
   $('back').onclick = () => (history.length > 1 ? history.back() : window.close());
   const started = Date.now();
   const watch = setInterval(() => {
