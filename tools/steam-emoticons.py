@@ -1,10 +1,10 @@
 # Fetches Steam emoticons (Steam's own and a set of popular games') from the Steam Points Shop and saves them as WebP
-# in public/emoticons/, with public/emoticons/index.json listing them. StaticDelivr won't serve .png, hence WebP.
+# in server/emoticons/ (the Pi serves them: StaticDelivr serves no pictures), with index.json listing them.
 # Run: python3 tools/steam-emoticons.py
 import json, os, urllib.request, urllib.parse, concurrent.futures, io
 from PIL import Image
 
-OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'emoticons')
+OUT = os.path.join(os.path.dirname(__file__), '..', 'server', 'emoticons')
 API = 'https://api.steampowered.com/ILoyaltyRewardsService/QueryRewardItems/v1/'
 GAMES = {
     'Steam': None, 'Counter-Strike': 730, 'Team Fortress 2': 440, 'Dota 2': 570, 'Portal 2': 620, 'Portal': 400,

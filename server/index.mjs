@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { upgradeLive } from './live.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const EMOTICONS = join(root, 'server', 'emoticons');
 const PORT = Number(process.env.PORT || 8790);
 const HOST = process.env.HOST || '127.0.0.1';
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
@@ -125,6 +126,14 @@ const server = http.createServer((req, res) => {
       return res.end();
     }
     return void (yts[3] === 'download' ? serveDownload(yts[2], url.searchParams.get('q') ?? '720', req, res) : serveStream(yts[2], yts[3], req, res));
+  }
+  // Chat's Steam emoticons (server/emoticons, from tools/steam-emoticons.py): public, cached for a week.
+  const emo = /^\/wisp\/emo\/([A-Za-z0-9_]{1,60}\.webp|index\.json)$/.exec(url.pathname);
+  if (emo && req.method === 'GET') {
+    const file = join(EMOTICONS, emo[1]);
+    if (!existsSync(file)) return void res.writeHead(404, { 'access-control-allow-origin': '*' }).end();
+    res.writeHead(200, { 'content-type': emo[1].endsWith('.json') ? 'application/json' : 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'cross-origin-resource-policy': 'cross-origin' });
+    return void createReadStream(file).pipe(res);
   }
   const yti = /^\/wisp\/yti\/(.+)$/.exec(url.pathname);
   if (yti && req.method === 'GET') return void servePic(yti[1], url.search.slice(1) ? decodeURIComponent(url.search.slice(1)) : '', res);

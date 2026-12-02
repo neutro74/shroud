@@ -29,6 +29,8 @@ function base() {
   u.protocol = u.protocol === 'ws:' ? 'http:' : 'https:';
   return u.href.replace(/\/?$/, '/');
 }
+// Anything the Pi serves itself, by its path under the relay (pictures, emoticons).
+export const piUrl = (path) => base() + path;
 export const thumb = (id, size = 'mqdefault') => `${base()}yti/${id}/${size}.jpg`;
 export const pic = (url) => (url ? `${base()}yti/u?${encodeURIComponent(url.startsWith('//') ? 'https:' + url : url)}` : null);
 export const audioOf = (id) => `${base()}yt/${encodeURIComponent(getKey())}/${id}/audio`;
