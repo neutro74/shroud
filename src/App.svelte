@@ -27,6 +27,8 @@
   import ShardView from './components/ShardView.svelte';
   import { account, checkSession } from './lib/account.svelte.js';
   import { startLive } from './lib/chat.svelte.js';
+  import { startNotes } from './lib/notes.svelte.js';
+  import NotificationCenter from './components/NotificationCenter.svelte';
   import { watchUpdates } from './lib/updates.js';
   import { fade } from 'svelte/transition';
 
@@ -56,6 +58,7 @@
       started = true;
       prepare().catch(() => {});
       startLive();
+      startNotes();
     }
   });
 
@@ -137,6 +140,7 @@
   <ShardView />
 </div>
 <ShardMenu />
+<NotificationCenter />
 {/if}
 
 <Menu />
@@ -165,7 +169,7 @@
     overflow: hidden;
     /* Coming back: fades in quickly (the Shard on top fades out slowly, so nothing shows between them). */
     transition:
-      opacity 340ms cubic-bezier(0.215, 0.61, 0.355, 1),
+      opacity 560ms cubic-bezier(0.215, 0.61, 0.355, 1),
       visibility 0s;
   }
   /* Another Shard is showing: the browser fades out under it but keeps running. */
@@ -174,8 +178,8 @@
     visibility: hidden;
     pointer-events: none;
     transition:
-      opacity 340ms cubic-bezier(0.55, 0.055, 0.675, 0.19),
-      visibility 0s 340ms;
+      opacity 560ms cubic-bezier(0.55, 0.055, 0.675, 0.19),
+      visibility 0s 560ms;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
   .window > :global(.toolbar),

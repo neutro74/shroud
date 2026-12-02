@@ -172,10 +172,14 @@ export function uid() {
 }
 
 let toastSeq = 0;
+// A toast: text, and optionally a title, a person (their avatar), an onclick and action buttons. It leaves after
+// its duration, but waits while the pointer is on it (Toasts.svelte pauses the clock).
 export function toast(text, opts = {}) {
   const id = ++toastSeq;
-  ui.toasts.push({ id, text, icon: opts.icon ?? null, action: opts.action ?? null });
-  setTimeout(() => dismissToast(id), opts.duration ?? 3200);
+  if (opts.key) ui.toasts = ui.toasts.filter((t) => t.key !== opts.key);
+  const actions = opts.actions ?? (opts.action ? [opts.action] : []);
+  ui.toasts.push({ id, text, title: opts.title ?? null, icon: opts.icon ?? null, user: opts.user ?? null, onclick: opts.onclick ?? null, actions, key: opts.key ?? null, duration: opts.duration ?? 3600 });
+  if (ui.toasts.length > 4) ui.toasts.splice(0, ui.toasts.length - 4);
   return id;
 }
 

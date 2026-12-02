@@ -14,6 +14,8 @@
   import Forum from '../chat/Forum.svelte';
   import VoiceRoom from '../chat/VoiceRoom.svelte';
   import Members from '../chat/Members.svelte';
+  import Friends from '../chat/Friends.svelte';
+  import { friends } from '../../lib/notes.svelte.js';
   import UserPop from '../chat/UserPop.svelte';
   import Avatar from '../profile/Avatar.svelte';
   import Name from '../profile/Name.svelte';
@@ -122,6 +124,11 @@
     </header>
 
     <div class="list" class:ready={chat.ready}>
+      <button class="dm fr" class:on={chat.view.channel === '@friends'} onclick={() => go('@friends')}>
+        <span class="fri"><Users size={17} strokeWidth={1.8} /></span>
+        <span class="cn">Friends</span>
+        {#if friends.incoming.length}<span class="count" in:scale>{friends.incoming.length}</span>{/if}
+      </button>
       {#each categories as g (g.name)}
         {#if g.name}
           <button class="cat" onclick={() => toggleCat(g.name)}>
@@ -218,7 +225,9 @@
   </aside>
 
   <main class="main">
-    {#if current}
+    {#if chat.view.channel === '@friends'}
+      <div class="fview" in:fade={{ duration: 260, delay: 60 }}><Friends {onuser} /></div>
+    {:else if current}
       {@const I = current.kind === 'dm' ? AtSign : (ICON[current.kind] ?? Hash)}
       <header class="mh">
         {#if current.kind === 'dm'}
@@ -456,6 +465,18 @@
   }
   .dm {
     height: 42px;
+  }
+  .dm.fr {
+    margin-bottom: 8px;
+  }
+  .fri {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+  }
+  .fview {
+    height: 100%;
   }
   .ch:hover,
   .dm:hover {

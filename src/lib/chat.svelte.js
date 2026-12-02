@@ -34,7 +34,7 @@ export function channelOf(id) {
 }
 export const dmPeer = (d) => userOf(d.users.find((u) => u !== account.user?.id) ?? d.users[0]);
 
-function addUsers(map) {
+export function addUsers(map) {
   if (map) for (const [id, u] of Object.entries(map)) chat.users[id] = u;
 }
 
@@ -144,7 +144,7 @@ export function go(channel, post = null) {
 
 // The channel to show when nothing valid is chosen: the last one, else the first text channel.
 export function ensureView() {
-  if (chat.view.channel && channelOf(chat.view.channel)) return;
+  if (chat.view.channel && (chat.view.channel === '@friends' || channelOf(chat.view.channel))) return;
   go(chat.channels.find((c) => c.kind === 'text')?.id ?? chat.channels[0]?.id ?? null);
 }
 
@@ -188,10 +188,7 @@ function onEvent(t, d) {
         chat.unread[d.message.channel] ??= { n: 0, mention: false };
         const u = chat.unread[d.message.channel];
         u.n++;
-        if (d.mentions?.includes(account.user?.id)) {
-          u.mention = true;
-          notify(d.message);
-        } else if (d.message.channel.startsWith('d_')) notify(d.message);
+        if (d.mentions?.includes(account.user?.id)) u.mention = true;
       } else if (viewing) markRead(d.message.channel);
       const ty = chat.typing[d.message.channel];
       if (ty) delete ty[d.message.author];
@@ -270,16 +267,8 @@ function onEvent(t, d) {
 let chatVisible = false;
 export const setChatVisible = (v) => (chatVisible = v);
 
-function notify(m) {
-  if (document.visibilityState === 'visible' && chatVisible) return;
-  const u = userOf(m.author);
-  const title = u?.display ?? 'New message';
-  if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
-    try {
-      new Notification(title, { body: m.body.slice(0, 140), silent: false });
-    } catch {}
-  } else if (!chatVisible) toast(`${title}: ${m.body.slice(0, 80)}`, { icon: 'chat', duration: 5000 });
-}
+// Whether a channel (or forum post) is on screen right now; its notifications then don't pop up.
+export const isViewing = (channel) => (chat.view.post ?? chat.view.channel) === channel && document.visibilityState === 'visible' && chatVisible;
 
 /* ---------- the live link ---------- */
 

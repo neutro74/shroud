@@ -3,6 +3,7 @@
 import { routes as accountRoutes, PUBLIC, HttpError } from './accounts.mjs';
 import { linkRoutes } from './link.mjs';
 import { chatRoutes } from './chat.mjs';
+import { noteRoutes } from './notes.mjs';
 import { aiRoutes } from './aichats.mjs';
 import { codeRoutes } from './code.mjs';
 import { gameRoutes } from './games.mjs';
@@ -19,6 +20,7 @@ export function addRoutes(map) {
 addRoutes(accountRoutes);
 addRoutes(linkRoutes);
 addRoutes(chatRoutes);
+addRoutes(noteRoutes);
 addRoutes(aiRoutes);
 addRoutes(codeRoutes);
 addRoutes(gameRoutes);

@@ -22,8 +22,10 @@ export const PRESETS = [
   { id: 'wikipedia', name: 'Wikipedia', title: 'Wikipedia, the free encyclopedia', url: 'https://en.wikipedia.org/' },
 ];
 
+// Built into the bundle (see engineIcon in url.js for why).
+const PRESET_ICONS = import.meta.glob('../assets/cloak/*.png', { eager: true, query: '?inline', import: 'default' });
 export function presetIcon(id) {
-  return asset(`cloak/${id}.png`);
+  return PRESET_ICONS[`../assets/cloak/${id}.png`] ?? '';
 }
 
 

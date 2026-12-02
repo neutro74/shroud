@@ -29,7 +29,7 @@ const ICON_OVERRIDE = {
   slides: 'https://ssl.gstatic.com/docs/presentations/images/favicon-2023q4.ico',
 };
 
-const out = join(process.cwd(), 'public/cloak');
+const out = join(process.cwd(), "src/assets/cloak");
 const work = join(process.env.SCRATCH || tmpdir(), 'shroud-cloak-dl');
 mkdirSync(out, { recursive: true });
 mkdirSync(work, { recursive: true });

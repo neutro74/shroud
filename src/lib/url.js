@@ -8,8 +8,10 @@ export const searchEngines = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=%s', host: 'startpage.com' },
 };
 
-// Bundled, so the search box never waits on the relay for its own icon.
-export const engineIcon = (id) => new URL(`search/${id}.png`, document.baseURI).href;
+// Built into the bundle as data: addresses. StaticDelivr no longer serves .png files itself (it answers with a
+// redirect to GitHub that browsers can't follow), and the search box shouldn't wait on anything for its icon.
+const ENGINE_ICONS = import.meta.glob('../assets/search/*.png', { eager: true, query: '?inline', import: 'default' });
+export const engineIcon = (id) => ENGINE_ICONS[`../assets/search/${id}.png`] ?? '';
 
 const TLDISH = /^[^\s/?#]+\.[a-z]{2,}(:\d+)?([/?#].*)?$/i;
 

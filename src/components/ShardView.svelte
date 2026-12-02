@@ -16,7 +16,7 @@
 
 {#if View}
   {#key ui.space}
-    <div class="shard" class:bare={ui.space === 'home'} in:fade={{ duration: 340, easing: cubicOut }} out:fade={{ duration: 340, easing: cubicOut }}>
+    <div class="shard" class:bare={ui.space === 'home'} in:fade={{ duration: 560, easing: cubicOut }} out:fade={{ duration: 560, easing: cubicOut }}>
       <View />
     </div>
   {/key}

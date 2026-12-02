@@ -4,7 +4,12 @@
   import EdgePanel from '../ui/EdgePanel.svelte';
   import { openDm } from '../../lib/chat.svelte.js';
   import { account } from '../../lib/account.svelte.js';
-  import { MessageSquare } from '@lucide/svelte';
+  import { MessageSquare, UserPlus, UserCheck, Clock, Check } from '@lucide/svelte';
+  import { tip } from '../../lib/tooltip.js';
+  import { relation, addFriend, acceptFriend, removeFriend } from '../../lib/notes.svelte.js';
+  import { toast } from '../../lib/state.svelte.js';
+  const rel = $derived(relation(user.id));
+  const act = (p) => p.catch((e) => toast(e.message, { icon: 'alert' }));
 
   let { user, onclose, role = null, extra = null } = $props();
   let box = $state();
@@ -19,6 +24,15 @@
       {#if extra}{@render extra()}{/if}
       {#if user.id !== account.user?.id}
         <button class="btn primary msg" onclick={() => (openDm(user.id), onclose())}><MessageSquare size={14} /> Message</button>
+        {#if rel === 'friends'}
+          <button class="btn fb" use:tip={'Friends. Click to remove'} onclick={() => confirm(`Remove ${user.display} as a friend?`) && act(removeFriend(user.id))}><UserCheck size={15} /></button>
+        {:else if rel === 'incoming'}
+          <button class="btn fb" use:tip={'Accept friend request'} onclick={() => act(acceptFriend(user.id))}><Check size={15} /></button>
+        {:else if rel === 'outgoing'}
+          <button class="btn fb" use:tip={'Request sent. Click to cancel'} onclick={() => act(removeFriend(user.id))}><Clock size={15} /></button>
+        {:else}
+          <button class="btn fb" use:tip={'Add friend'} onclick={() => act(addFriend({ user: user.id }))}><UserPlus size={15} /></button>
+        {/if}
       {/if}
     </ProfileCard>
   </div>
@@ -38,6 +52,13 @@
   .msg {
     flex: 1;
     height: 34px;
+  }
+  .fb {
+    width: 38px;
+    height: 34px;
+    padding: 0;
+    display: grid;
+    place-items: center;
   }
   .role {
     align-self: center;

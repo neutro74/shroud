@@ -1,8 +1,6 @@
 // Cover pages for the cloak: what shows over Veil while you look away. Each is a small page drawn live at the
 // window's size (so it never looks stretched or zoomed) in the site's signed-in look, with its real icon.
-import { asset } from './engines.js';
-
-const icon = (id) => asset(`cloak/${id}.png`);
+import { presetIcon as icon } from './cloak.svelte.js';
 const G = `font-family:'Google Sans',Roboto,Arial,sans-serif;`;
 const base = `*{box-sizing:border-box;margin:0}html,body{height:100%;overflow:hidden}body{${G}color:#1f1f1f;background:#fff;font-size:14px}
 .row{display:flex;align-items:center}.grow{flex:1}.av{width:32px;height:32px;border-radius:50%;background:#5f6368;color:#fff;display:grid;place-items:center;font-size:14px}

@@ -18,8 +18,11 @@
   import { newTab } from '../lib/tabs.svelte.js';
   import { setMuted } from '../lib/voice.svelte.js';
   import { tip } from '../lib/tooltip.js';
+  import { notes, center } from '../lib/notes.svelte.js';
+  import { Bell } from '@lucide/svelte';
 
   let open = $state(false);
+  const unreadNotes = $derived(notes.list.filter((n) => !n.read).length);
   let timer;
   const shards = $derived(SHARDS.filter((s) => !s.feature || account.features?.[s.feature] !== false));
   const alerts = $derived(Object.entries(chat.unread).filter(([id, u]) => u.mention || id.startsWith('d_')).reduce((n, [, u]) => n + u.n, 0));
@@ -116,6 +119,10 @@
             <button class="ib" class:lit={settings.cloak.enabled} use:tip={settings.cloak.enabled ? 'Cloak on' : 'Cloak off'} onclick={toggleCloak}><Ghost size={17} strokeWidth={1.7} /></button>
             <button class="ib" use:tip={full ? 'Leave full screen' : 'Full screen'} onclick={toggleFull}>{#if full}<Minimize size={17} strokeWidth={1.7} />{:else}<Maximize size={17} strokeWidth={1.7} />{/if}</button>
             <button class="ib" use:tip={dark ? 'Light theme' : 'Dark theme'} onclick={() => (settings.theme = dark ? 'light' : 'dark')}>{#if dark}<Sun size={17} strokeWidth={1.7} />{:else}<Moon size={17} strokeWidth={1.7} />{/if}</button>
+            <button class="ib bell" class:lit={center.open} use:tip={{ label: 'Notifications', keys: 'Alt+N' }} onclick={() => ((open = false), (center.open = true))}>
+              <Bell size={17} strokeWidth={1.7} />
+              {#if unreadNotes}<i class="nb" in:scale>{unreadNotes > 9 ? '9+' : unreadNotes}</i>{/if}
+            </button>
             {#if voice.channel}
               <button class="ib" class:lit={voice.muted} use:tip={voice.muted ? 'Unmute' : 'Mute'} onclick={() => setMuted(!voice.muted)} in:scale>{#if voice.muted}<MicOff size={17} strokeWidth={1.7} />{:else}<Mic size={17} strokeWidth={1.7} />{/if}</button>
               <button class="ib bad" use:tip={'Leave voice'} onclick={() => leaveVoice()} in:scale><PhoneOff size={17} strokeWidth={1.7} /></button>
@@ -280,5 +287,22 @@
   }
   .ib.me {
     margin-left: 8px;
+  }
+  .bell {
+    position: relative;
+  }
+  .nb {
+    position: absolute;
+    top: 2px;
+    right: 1px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--text);
+    color: var(--bg);
+    font: 700 10px/16px inherit;
+    font-style: normal;
+    text-align: center;
   }
 </style>

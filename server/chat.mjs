@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { sql, q, tx, audit } from './store.mjs';
 import { publicUser, HttpError, mediaInfo } from './accounts.mjs';
 import { emit, poll, isLive, liveUsers, onLive } from './live.mjs';
+import { notify, unnotify, readKey } from './notes.mjs';
 
 sql.exec(`
   CREATE TABLE IF NOT EXISTS chat_servers (
@@ -285,6 +286,17 @@ function postMessage(user, pl, { body = '', reply = null, files = [], kind = 'ms
   });
   const msg = messageOut(q('SELECT * FROM chat_messages WHERE id = ?').get(mid));
   emit(audience(pl), 'message', { message: msg, server: pl.server ?? null, forum: pl.forum ?? null, mentions: [...mentioned], users: usersOut([user.id]) });
+  // The notification center: every DM, and mentions (and replies) elsewhere.
+  if (kind === 'msg') {
+    const from = { id: user.id, display: user.display, username: user.username };
+    const snippet = clean.slice(0, 160) || (fileList.length ? 'Sent a file' : '');
+    if (pl.kind === 'dm') {
+      for (const uid of audience(pl)) if (uid !== user.id) notify(uid, 'dm', { from, channel: pl.id, text: snippet }, { key: 'c:' + pl.id });
+    } else {
+      const where = pl.kind === 'post' ? pl.post.title : pl.name;
+      for (const uid of mentioned) if (uid !== user.id) notify(uid, 'mention', { from, channel: pl.id, forum: pl.forum ?? null, where, text: snippet, reply: uid === replyTo?.author }, { key: 'c:' + pl.id });
+    }
+  }
   return msg;
 }
 
@@ -318,7 +330,68 @@ function welcome(user) {
 
 /* ---------- routes ---------- */
 
+/* ---------- friends ---------- */
+
+sql.exec(`CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, status TEXT NOT NULL, asker TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b))`);
+const pair = (x, y) => (x < y ? [x, y] : [y, x]);
+const friendRow = (x, y) => q('SELECT * FROM friends WHERE a = ? AND b = ?').get(...pair(x, y));
+function friendsOf(uid) {
+  const rows = q('SELECT * FROM friends WHERE a = ? OR b = ?').all(uid, uid);
+  const other = (r) => (r.a === uid ? r.b : r.a);
+  return {
+    friends: rows.filter((r) => r.status === 'friends').map((r) => ({ id: other(r), at: r.at })),
+    incoming: rows.filter((r) => r.status === 'pending' && r.asker !== uid).map((r) => ({ id: other(r), at: r.at })),
+    outgoing: rows.filter((r) => r.status === 'pending' && r.asker === uid).map((r) => ({ id: other(r), at: r.at })),
+    users: usersOut(rows.map(other)),
+  };
+}
+const friendsChanged = (...ids) => emit(ids, 'friends', {});
+
 export const chatRoutes = {
+  'GET /friends': ({ user }) => friendsOf(user.id),
+
+  // By username (the Add friend box) or id (a profile's button). Asking someone who already asked you accepts.
+  'POST /friends/add': ({ user, body }) => {
+    const other = body.user ? userRow(String(body.user)) : q('SELECT * FROM users WHERE username = ?').get(String(body.username ?? '').trim().replace(/^@/, '').toLowerCase());
+    if (!other || other.disabled) fail(404, 'Nobody has that username.');
+    if (other.id === user.id) fail(400, 'That’s you.');
+    const row = friendRow(user.id, other.id);
+    const from = { id: user.id, display: user.display, username: user.username };
+    if (row?.status === 'friends') fail(400, `You’re already friends with ${other.display}.`);
+    if (row?.status === 'pending' && row.asker === user.id) fail(400, 'Already asked; waiting on them.');
+    if (row?.status === 'pending') {
+      q("UPDATE friends SET status = 'friends', at = ? WHERE a = ? AND b = ?").run(Date.now(), ...pair(user.id, other.id));
+      unnotify(user.id, 'f:' + other.id);
+      notify(other.id, 'friend-accept', { from }, { key: 'f:' + user.id });
+    } else {
+      q("INSERT INTO friends (a, b, status, asker, at) VALUES (?, ?, 'pending', ?, ?)").run(...pair(user.id, other.id), user.id, Date.now());
+      notify(other.id, 'friend-request', { from }, { key: 'f:' + user.id });
+    }
+    friendsChanged(user.id, other.id);
+    return friendsOf(user.id);
+  },
+
+  'POST /friends/accept': ({ user, body }) => {
+    const other = userRow(String(body.user));
+    const row = other && friendRow(user.id, other.id);
+    if (!row || row.status !== 'pending' || row.asker === user.id) fail(404, 'No request from them.');
+    q("UPDATE friends SET status = 'friends', at = ? WHERE a = ? AND b = ?").run(Date.now(), ...pair(user.id, other.id));
+    unnotify(user.id, 'f:' + other.id);
+    notify(other.id, 'friend-accept', { from: { id: user.id, display: user.display, username: user.username } }, { key: 'f:' + user.id });
+    friendsChanged(user.id, other.id);
+    return friendsOf(user.id);
+  },
+
+  // Declines a request, cancels your own, or unfriends.
+  'POST /friends/remove': ({ user, body }) => {
+    const id = String(body.user);
+    q('DELETE FROM friends WHERE a = ? AND b = ?').run(...pair(user.id, id));
+    unnotify(user.id, 'f:' + id);
+    unnotify(id, 'f:' + user.id);
+    friendsChanged(user.id, id);
+    return friendsOf(user.id);
+  },
+
   'GET /live/poll': ({ user, query, signal }) => poll(user.id, Number(query.after) || 0, signal),
 
   // Everything the chat page needs to start: servers and channels, DMs, unread counts and voice rooms.
@@ -472,6 +545,7 @@ export const chatRoutes = {
     const pl = mustSee(user, String(body.channel));
     const last = Number(body.last) || (pl.kind === 'post' ? pl.post.last_id : pl.last_id);
     q('INSERT INTO chat_reads (user, channel, last) VALUES (?, ?, ?) ON CONFLICT(user, channel) DO UPDATE SET last = max(last, excluded.last)').run(user.id, pl.id, last);
+    readKey(user.id, 'c:' + pl.id);
     return {};
   },
 
