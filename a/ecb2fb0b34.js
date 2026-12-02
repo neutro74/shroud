@@ -3,7 +3,7 @@ import { withCache } from '../a/adc8a42b9a.js';
 const MODULES = {
   epoxy: new URL('../a/a3a69af38c.js', import.meta.url).href,
   libcurl: new URL('../a/16b7a79c09.js', import.meta.url).href,
-  https: new URL('../a/a614c7a415.js', import.meta.url).href,
+  https: new URL('../a/e10b50ef16.js', import.meta.url).href,
 };
 
 function toRaw(headers) {

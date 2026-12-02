@@ -181,6 +181,78 @@ async function isolate() {
 // Garry's Mod: Garry's Web's own engine page, framed under this screen. It runs with its addons, workshop and servers
 // as it always does; its launcher menu is skipped (any address parameter does that) and this loader stands in for its
 // loading window, reading its progress from the frame (same origin) until the game is up.
+// Garry's Web's hub (chat, the game list, pairing) is a WebSocket. Where the network stalls WebSockets, its sockets go
+// over the relay's HTTPS instead: each one tries the real thing first and falls back after a few seconds, and once a
+// fallback was needed, later sockets use it straight away.
+function carrySockets(frame) {
+  const relay = q.get('relay');
+  const wst = q.get('wst');
+  let key = '';
+  try { key = localStorage.getItem('shroud:auth') || ''; } catch {}
+  if (!relay || !wst || !key) return;
+  const u = new URL(relay);
+  u.pathname = u.pathname.replace(/\/?$/, '/') + encodeURIComponent(key) + '/';
+  const conf = { wisp: u.href, key, origin: new URL(GW_ORIGIN_OF(frame)).origin };
+  let Carried = null;
+  const load = () => (Carried ??= import(wst).then((m) => m.CarriedWebSocket));
+  load().catch(() => {});
+  let patched = null;
+  const patch = () => {
+    let w;
+    try { w = frame.contentWindow; if (!w?.document || patched === w.document) return; } catch { return; }
+    patched = w.document;
+    const Real = w.WebSocket;
+    class Smart extends w.EventTarget {
+      constructor(url, protocols) {
+        super();
+        this.url = String(url); this.readyState = 0; this.protocol = ''; this.extensions = ''; this.bufferedAmount = 0;
+        this._type = 'blob'; this._queue = []; this.onopen = this.onmessage = this.onclose = this.onerror = null;
+        this._args = [url, protocols];
+        if (sessionStorage.getItem('veil:ws-carry') === '1') this._carry();
+        else this._real();
+      }
+      get binaryType() { return this._type; }
+      set binaryType(v) { this._type = v; if (this._in) this._in.binaryType = v; }
+      _wire(inner, real) {
+        this._in = inner; inner.binaryType = this._type;
+        const fire = (e) => { const c = new e.constructor(e.type, e); this['on' + e.type]?.(c); this.dispatchEvent(c); };
+        inner.onopen = (e) => { clearTimeout(this._timer); this.readyState = 1; this.protocol = inner.protocol; fire(e); };
+        inner.onmessage = fire;
+        inner.onerror = (e) => { if (real && this.readyState === 0) return this._fallback(); fire(e); };
+        inner.onclose = (e) => { if (real && this.readyState === 0) return this._fallback(); this.readyState = 3; fire(e); };
+      }
+      _real() {
+        let ws;
+        try { ws = new Real(...this._args.filter((x) => x !== undefined)); } catch (e) { return this._fallback(); }
+        this._wire(ws, true);
+        this._timer = setTimeout(() => this.readyState === 0 && this._fallback(), 5000);
+      }
+      _fallback() {
+        clearTimeout(this._timer);
+        try { if (this._in) (this._in.onclose = this._in.onerror = this._in.onopen = null), this._in.close(); } catch {}
+        sessionStorage.setItem('veil:ws-carry', '1');
+        this._carry();
+      }
+      _carry() {
+        load().then((C) => this.readyState !== 3 && this._wire(new C(this._args[0], this._args[1], conf), false)).catch(() => {
+          this.readyState = 3;
+          this.onclose?.(new w.CloseEvent('close', { code: 1006 }));
+        });
+      }
+      send(d) { if (this.readyState !== 1) { if (this.readyState === 0) throw new w.DOMException('Still connecting', 'InvalidStateError'); return; } this._in.send(d); }
+      close(code, reason) { if (this.readyState >= 2) return; this.readyState = 2; clearTimeout(this._timer); this._in ? this._in.close(code, reason) : (this.readyState = 3); }
+    }
+    Object.assign(Smart, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+    Object.assign(Smart.prototype, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+    w.WebSocket = Smart;
+  };
+  // As early as the frame's page exists, so its first socket is already the patched one.
+  const t = setInterval(patch, 5);
+  setTimeout(() => clearInterval(t), 60000);
+  frame.addEventListener('load', patch);
+}
+const GW_ORIGIN_OF = (frame) => frame.src;
+
 async function garrysWeb(root) {
   const page = root + 'web/index.html';
   $('alt').classList.add('can');
@@ -208,6 +280,7 @@ async function garrysWeb(root) {
   frame.allow = 'fullscreen; gamepad; autoplay; microphone; clipboard-read; clipboard-write; cross-origin-isolated; local-network-access; screen-wake-lock';
   frame.src = page + '?' + p;
   canvas.replaceWith(frame);
+  carrySockets(frame);
   // Garry's Web's own chat (its overlay, corner notices and voice HUD) isn't part of Veil's player: hidden, and
   // Shift+Tab (which opens it, taking the game's input) is kept from it.
   let tamed = null;
