@@ -191,11 +191,21 @@ function leaveVoice(uid) {
 // Audio frames from one person go to everyone else in their room. WebSocket listeners get raw binary:
 // [1][36-byte user id][opus]; polling listeners get the frames as base64 in a 'va' event.
 const sockets = new Map();
+// Who is talking, for everyone (people outside the call and deafened ones get no audio): a sender only sends
+// while talking, so a frame means they are. At most a few times a second per person.
+const talkedAt = new Map();
 export function relayAudio(from, frames) {
   const cid = voiceOf.get(from);
   if (!cid) return;
   const me = rooms.get(cid)?.get(from);
   if (!me || me.muted) return;
+  const now = Date.now();
+  if (now - (talkedAt.get(from) ?? 0) > 250) {
+    talkedAt.set(from, now);
+    const pl = place(cid);
+    const to = pl?.server ? liveUsers() : audience(pl);
+    emit(to.filter((u) => u !== from), 'vs', { c: cid, u: from }, { volatile: true });
+  }
   const head = Buffer.alloc(37);
   head[0] = 1;
   head.write(from, 1, 'ascii');

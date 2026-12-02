@@ -4,7 +4,7 @@ import { api, account } from './account.svelte.js';
 import { wispUrl } from './engines.js';
 import { getKey } from './authkey.js';
 import { toast } from './state.svelte.js';
-import { voiceEvent, voiceAudio, voice } from './voice.svelte.js';
+import { voiceEvent, voiceAudio, voice, heard } from './voice.svelte.js';
 
 export const chat = $state({
   ready: false,
@@ -257,6 +257,9 @@ function onEvent(t, d) {
       if (d.users.length) chat.voice[d.channel] = d.users;
       else delete chat.voice[d.channel];
       voiceEvent(d);
+      break;
+    case 'vs':
+      heard(d.u);
       break;
     case 'va':
       voiceAudio(d.u, d.f.map((b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0))));

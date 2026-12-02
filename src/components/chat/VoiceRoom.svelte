@@ -105,11 +105,38 @@
       0 0 0 2px var(--text),
       0 0 36px -8px color-mix(in srgb, var(--text) 60%, transparent);
   }
+  /* The avatar of whoever is talking gets a ring that breathes while they talk. */
+  .av {
+    position: relative;
+    border-radius: 50%;
+    transition: transform 220ms var(--spring);
+  }
+  .av::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+    border-radius: 50%;
+    border: 2.5px solid var(--text);
+    opacity: 0;
+    transform: scale(0.92);
+    transition:
+      opacity 160ms,
+      transform 220ms var(--spring);
+    pointer-events: none;
+  }
   .tile.talk .av {
     transform: scale(1.04);
   }
-  .av {
-    transition: transform 220ms var(--spring);
+  .tile.talk .av::after {
+    opacity: 1;
+    transform: scale(1);
+    animation: breathe 1.1s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    50% {
+      transform: scale(1.06);
+      opacity: 0.55;
+    }
   }
   .nm {
     display: flex;

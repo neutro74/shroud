@@ -6,7 +6,7 @@
   import { cubicOut } from 'svelte/easing';
   import { api, isAdmin, syncedDoc, mediaUrl, uploadImage } from '../../lib/account.svelte.js';
   import { toast } from '../../lib/state.svelte.js';
-  import { GAMES, art, playUrl, packSizes, formatBytes } from '../../lib/gamebox.js';
+  import { GAMES, GARRYS_WEB, art, playUrl, packSizes, formatBytes } from '../../lib/gamebox.js';
   import ProxyFrame from '../ui/ProxyFrame.svelte';
   import Modal from '../ui/Modal.svelte';
   import { Play, Heart, Plus, ChevronLeft, Maximize, RotateCw, ArrowUpRight, Pencil, Trash2, Upload } from '@lucide/svelte';
@@ -35,7 +35,7 @@
     e?.stopPropagation();
     mine.data.fav = mine.data.fav.includes(g.id) ? mine.data.fav.filter((x) => x !== g.id) : [...mine.data.fav, g.id];
   }
-  const meta = (g) => [g.year, g.kind, g.external ? 'Garry’s Web' : sizes[g.id] ? formatBytes(sizes[g.id]) : null].filter(Boolean).join(' · ');
+  const meta = (g) => [g.year, g.kind, g.gweb ? 'Garry’s Web' : sizes[g.id] ? formatBytes(sizes[g.id]) : null].filter(Boolean).join(' · ');
 
   /* ----- games admins added by address ----- */
   let extra = $state([]);
@@ -92,7 +92,6 @@
       <img src={art(g.appid, 'library_600x900_2x.jpg')} alt="" loading="lazy" />
       <span class="shade"></span>
       <span class="pl"><Play size={18} fill="currentColor" /></span>
-      {#if g.external}<span class="ext"><ArrowUpRight size={13} /></span>{/if}
     </button>
     <button class="heart" class:on={mine.data.fav.includes(g.id)} onclick={(e) => fav(g, e)} aria-label="Favourite"><Heart size={14} fill={mine.data.fav.includes(g.id) ? 'currentColor' : 'none'} /></button>
     <div class="ti">
@@ -127,6 +126,7 @@
           <p>{f.about}</p>
           <div class="ha">
             <button class="playb" onclick={() => play(f)}><Play size={16} fill="currentColor" /> Play</button>
+            {#if f.gweb}<button class="altb" onclick={() => window.open(GARRYS_WEB, '_blank')}>Garry’s Web <ArrowUpRight size={14} /></button>{/if}
             <span class="hm">{meta(f)}</span>
           </div>
         </div>
@@ -272,6 +272,27 @@
     transform: scale(1.04);
   }
   .playb:active {
+    transform: scale(0.96);
+  }
+  .altb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+    backdrop-filter: blur(14px);
+    color: var(--text);
+    font-weight: 600;
+    transition:
+      background var(--t),
+      transform 260ms var(--spring);
+  }
+  .altb:hover {
+    background: color-mix(in srgb, var(--text) 20%, transparent);
+  }
+  .altb:active {
     transform: scale(0.96);
   }
   .hm {

@@ -56,7 +56,8 @@
   });
 
   $effect(() => {
-    if (page || ui.drawer === 'assistant') setTimeout(() => input?.focus(), 250);
+    // After the drawer has finished opening, and without scrolling: focusing mid-glide made the drawer jump.
+    if (page || ui.drawer === 'assistant') setTimeout(() => input?.focus({ preventScroll: true }), page ? 250 : 460);
   });
   $effect(() => {
     if (!library.loaded) loadLibrary();

@@ -1,13 +1,14 @@
 <script>
   import { tip } from '../../lib/tooltip.js';
   import { settings, toast } from '../../lib/state.svelte.js';
-  import { PRESETS, presetIcon, presetShot, currentPreset, launchBlank, comboOf, isEmbedded } from '../../lib/cloak.svelte.js';
+  import { PRESETS, presetIcon, currentPreset, launchBlank, comboOf, isEmbedded } from '../../lib/cloak.svelte.js';
+  import { coverPage } from '../../lib/covers.js';
   import { putFile, fileUrl } from '../../lib/db.js';
   import Row from '../ui/Row.svelte';
   import Group from '../ui/Group.svelte';
   import Switch from '../ui/Switch.svelte';
   import Segmented from '../ui/Segmented.svelte';
-  import { SquareDashed, Upload, Keyboard, X } from '@lucide/svelte';
+  import { SquareDashed, Upload, Keyboard, X, ScreenShare, RotateCcw } from '@lucide/svelte';
 
   const c = settings.cloak;
   let recording = $state(false);
@@ -16,7 +17,7 @@
   $effect(() => {
     const v = c.overlayImage;
     if (v?.startsWith('file:')) fileUrl(v.slice(5)).then((u) => (overlayPreview = u));
-    else overlayPreview = v || (c.preset ? presetShot(c.preset) : null);
+    else overlayPreview = v || null;
   });
 
   function pick(p) {
@@ -60,7 +61,35 @@
     toast('Overlay picture set', { icon: 'check' });
   }
 
+  // A picture of one of your real tabs (your own Classroom, say) matches best: the browser asks which tab to share,
+  // one frame is kept, and sharing stops straight away.
+  async function captureTab() {
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false, selfBrowserSurface: 'exclude', preferCurrentTab: false });
+      const v = document.createElement('video');
+      v.srcObject = stream;
+      v.muted = true;
+      await v.play();
+      await new Promise((r) => setTimeout(r, 350));
+      const cv = document.createElement('canvas');
+      cv.width = v.videoWidth;
+      cv.height = v.videoHeight;
+      cv.getContext('2d').drawImage(v, 0, 0);
+      const blob = await new Promise((r) => cv.toBlob(r, 'image/webp', 0.85));
+      const id = 'overlay-' + Date.now();
+      await putFile(id, new File([blob], 'cover.webp', { type: 'image/webp' }));
+      c.overlayImage = 'file:' + id;
+      toast('Cover picture set', { icon: 'check' });
+    } catch (e) {
+      if (e?.name !== 'NotAllowedError') toast('Couldn’t capture that tab', { icon: 'alert' });
+    } finally {
+      stream?.getTracks().forEach((t) => t.stop());
+    }
+  }
+
   const preset = $derived(currentPreset());
+  const coverHtml = $derived(!overlayPreview && c.preset ? coverPage(c.preset) : null);
 </script>
 
 <svelte:window onkeydowncapture={record} />
@@ -103,9 +132,13 @@
     <Row label="Cover when" stack>
       <Segmented bind:value={c.overlayTrigger} options={[{ value: 'leave', label: 'Pointer leaves' }, { value: 'blur', label: 'Tab changes' }]} />
     </Row>
-    <Row label="Picture" desc="A screenshot of your own page matches best.">
-      <div class="shot">{#if overlayPreview}<img src={overlayPreview} alt="" />{/if}</div>
-      <label class="btn"><Upload size={14} /><input class="hidden" type="file" accept="image/*" onchange={uploadOverlay} /></label>
+    <Row label="Picture" desc={c.overlayImage ? 'Your own picture.' : `${preset?.name ?? 'The disguise'}'s page. A picture of your real tab matches best.`}>
+      <div class="shot">
+        {#if overlayPreview}<img src={overlayPreview} alt="" />{:else if coverHtml}<iframe srcdoc={coverHtml} sandbox="" tabindex="-1" title=""></iframe>{/if}
+      </div>
+      <button class="btn" onclick={captureTab} use:tip={'Capture one of your tabs'}><ScreenShare size={14} /></button>
+      <label class="btn" use:tip={'Upload a picture'}><Upload size={14} /><input class="hidden" type="file" accept="image/*" onchange={uploadOverlay} /></label>
+      {#if c.overlayImage}<button class="btn" onclick={() => (c.overlayImage = null)} use:tip={'Back to the preset’s page'}><RotateCcw size={14} /></button>{/if}
     </Row>
   {/if}
 </Group>
@@ -198,6 +231,21 @@
     overflow: hidden;
     background: var(--hover);
     box-shadow: 0 0 0 1px var(--line);
+  }
+  .shot {
+    position: relative;
+  }
+  /* The cover page drawn at a desktop size and scaled down to the thumbnail. */
+  .shot iframe {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1440px;
+    height: 810px;
+    border: 0;
+    transform: scale(0.0667);
+    transform-origin: 0 0;
+    pointer-events: none;
   }
   .shot img {
     width: 100%;

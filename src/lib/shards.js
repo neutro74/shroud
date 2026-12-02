@@ -12,9 +12,7 @@ export const SHARDS = [
   { id: 'settings', label: 'Settings', icon: Settings2 },
 ];
 
-// Shards sit side by side in this order; switching slides toward the one picked.
 export const ORDER = SHARDS.map((s) => s.id);
-export const slide = { dir: 1 };
 
 export const APPS = {
   ai: { title: 'Assistant', icon: Sparkles, desc: 'Ask anything; it remembers you', feature: 'assistant' },
@@ -29,11 +27,7 @@ export const APPS = {
 export function go(shard, { app, section } = {}) {
   if (app !== undefined) ui.app = app;
   if (section !== undefined) ui.section = section;
-  if (shard === ui.space) return;
-  const a = ORDER.indexOf(ui.space);
-  const b = ORDER.indexOf(shard);
-  slide.dir = a < 0 || b < 0 ? 1 : b > a ? 1 : -1;
-  ui.space = shard;
+  if (shard !== ui.space) ui.space = shard;
 }
 export const openApp = (id) => go('apps', { app: id });
 export const openSettings = (section = '') => go('settings', { section });

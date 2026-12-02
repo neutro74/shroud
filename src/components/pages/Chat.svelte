@@ -155,6 +155,7 @@
                     <button class="vu" class:talk={voice.speaking[p.id]} onclick={(e) => onuser(pu, e)} in:fly={{ x: -6, duration: 200 }}>
                       <Avatar user={pu} size={22} decoration={false} />
                       <span>{pu?.display ?? '…'}</span>
+                      {#if voice.speaking[p.id]}<i class="eq" transition:fade={{ duration: 150 }}><b></b><b></b><b></b></i>{/if}
                       {#if p.muted}<MicOff size={12} class="vm" />{/if}
                       {#if p.deaf}<HeadphoneOff size={12} class="vm" />{/if}
                     </button>
@@ -542,8 +543,44 @@
     border-radius: 50%;
     transition: box-shadow 180ms;
   }
+  .vu.talk {
+    color: var(--text);
+  }
   .vu.talk :global(.av) {
-    box-shadow: 0 0 0 2px var(--text);
+    box-shadow:
+      0 0 0 2px var(--panel, var(--bg)),
+      0 0 0 4px var(--text);
+  }
+  /* Three bars bouncing beside the name of whoever is talking. */
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 11px;
+    flex: none;
+  }
+  .eq b {
+    width: 2.5px;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--text);
+    transform-origin: bottom;
+    animation: eq 0.9s ease-in-out infinite;
+  }
+  .eq b:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .eq b:nth-child(3) {
+    animation-delay: -0.6s;
+  }
+  @keyframes eq {
+    0%,
+    100% {
+      transform: scaleY(0.3);
+    }
+    50% {
+      transform: scaleY(1);
+    }
   }
   .vu :global(.vm) {
     color: var(--muted);

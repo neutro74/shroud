@@ -1,4 +1,5 @@
 <script>
+  import { tip } from '../../lib/tooltip.js';
   // shroud://weather: forecasts from Open-Meteo, fetched through the relay. Saved places sync with the account.
   import { fly, fade, slide } from 'svelte/transition';
   import { flip } from 'svelte/animate';
@@ -163,7 +164,7 @@
       <div class="search">
         <Search size={16} />
         <input bind:value={q} placeholder="Search for a city" />
-        <button class="loc" class:busy={locating} onclick={locate} aria-label="Use my location" title="Use my location"><LocateFixed size={16} /></button>
+        <button class="loc" class:busy={locating} onclick={locate} use:tip={'Use my location'}><LocateFixed size={16} /></button>
         {#if results.length}
           <div class="drop" transition:fly={{ y: -6, duration: 180 }}>
             {#each results as p (p.lat + ',' + p.lon)}

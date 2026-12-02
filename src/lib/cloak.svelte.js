@@ -4,6 +4,7 @@ import { activeTab } from './tabs.svelte.js';
 import { HOME, displayUrl } from './url.js';
 import { fileUrl } from './db.js';
 import { asset } from './engines.js';
+import { coverPage } from './covers.js';
 
 // Titles are what the real sites show in a signed-in tab; icons and screenshots live in public/cloak.
 export const PRESETS = [
@@ -25,9 +26,6 @@ export function presetIcon(id) {
   return asset(`cloak/${id}.png`);
 }
 
-export function presetShot(id) {
-  return asset(`cloak/${id}.webp`);
-}
 
 const LOGO = asset('favicon.svg');
 
@@ -66,12 +64,13 @@ function apply(title, icon) {
   }
 }
 
-export const overlay = $state({ src: null });
+// The cover: a picture of your own (src), or the preset's cover page drawn live (html).
+export const overlay = $state({ src: null, html: null });
 
 let covered = false;
 function cover() {
   const c = settings.cloak;
-  if (!c.enabled || !c.overlay || !overlay.src || covered) return;
+  if (!c.enabled || !c.overlay || !(overlay.src || overlay.html) || covered) return;
   covered = true;
   ui.cloakCovered = true;
 }
@@ -169,9 +168,12 @@ export function initCloak() {
     $effect(() => {
       const c = settings.cloak;
       if (c.overlayImage?.startsWith('file:')) {
+        overlay.html = null;
         fileUrl(c.overlayImage.slice(5)).then((u) => (overlay.src = u));
+      } else if (c.overlayImage) {
+        Object.assign(overlay, { src: c.overlayImage, html: null });
       } else {
-        overlay.src = c.overlayImage || (c.preset ? presetShot(c.preset) : null);
+        Object.assign(overlay, { src: null, html: c.preset ? coverPage(c.preset) : null });
       }
     });
 

@@ -25,7 +25,6 @@
   import Announcement from './components/Announcement.svelte';
   import ShardMenu from './components/ShardMenu.svelte';
   import ShardView from './components/ShardView.svelte';
-  import { ORDER } from './lib/shards.js';
   import { account, checkSession } from './lib/account.svelte.js';
   import { startLive } from './lib/chat.svelte.js';
   import { watchUpdates } from './lib/updates.js';
@@ -58,15 +57,6 @@
       prepare().catch(() => {});
       startLive();
     }
-  });
-
-  // The browser only slides when the switch is to or from it; otherwise it changes sides out of sight.
-  let lastSpace = ui.space;
-  let browserMoves = $state(true);
-  $effect.pre(() => {
-    const now = ui.space;
-    browserMoves = now === 'browse' || lastSpace === 'browse';
-    lastSpace = now;
   });
 
   const sidebar = $derived(settings.layout === 'sidebar');
@@ -120,7 +110,7 @@
   <Gate />
 {:else}
 <div class="desk" in:fade={{ duration: 420 }}>
-  <div class="window" class:away={ui.space !== 'browse'} class:still={!browserMoves} style:--side={ORDER.indexOf(ui.space) > ORDER.indexOf('browse') ? -1 : 1} inert={ui.space !== 'browse'} role="application">
+  <div class="window" class:away={ui.space !== 'browse'} inert={ui.space !== 'browse'} role="application">
     {#if !sidebar}<TopBar />{/if}
     <Toolbar />
     {#if !sidebar}<BookmarksBar />{/if}
@@ -173,15 +163,19 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    transition: transform 520ms cubic-bezier(0.65, 0, 0.35, 1);
+    /* Coming back: fades in quickly (the Shard on top fades out slowly, so nothing shows between them). */
+    transition:
+      opacity 340ms cubic-bezier(0.215, 0.61, 0.355, 1),
+      visibility 0s;
   }
-  /* Another Shard is showing: the browser slides aside (left or right of it) but keeps running. */
+  /* Another Shard is showing: the browser fades out under it but keeps running. */
   .window.away {
-    transform: translateX(calc(var(--side) * 100%));
+    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-  }
-  .window.still {
-    transition: none;
+    transition:
+      opacity 340ms cubic-bezier(0.55, 0.055, 0.675, 0.19),
+      visibility 0s 340ms;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
   .window > :global(.toolbar),

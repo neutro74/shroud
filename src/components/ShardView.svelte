@@ -1,21 +1,8 @@
-<script module>
-  import { cubicInOut } from 'svelte/easing';
-  import { slide } from '../lib/shards.js';
-  const DURATION = 520;
-  // Slides in from the side of the Shard picked, and the old one out the other way.
-  export function shardSlide(node, { out = false } = {}) {
-    const d = slide.dir;
-    return {
-      duration: DURATION,
-      easing: cubicInOut,
-      // Full size and edge to edge with the Shard it replaces, so nothing shows between them.
-      css: (t, u) => `transform: translateX(${out ? -d * u * 100 : d * u * 100}%);`,
-    };
-  }
-</script>
-
 <script>
-  // Every Shard except the browser, which stays mounted (and slides aside) so its pages keep running.
+  // Every Shard except the browser, which stays mounted (and fades out of sight) so its pages keep running.
+  // Shards cross-fade: the new one comes in quickly and the old one leaves slowly, so the screen never empties.
+  import { fade } from 'svelte/transition';
+  import { cubicOut } from 'svelte/easing';
   import { ui } from '../lib/state.svelte.js';
   import HomeShard from './shards/Home.svelte';
   import AppsShard from './shards/Apps.svelte';
@@ -29,7 +16,7 @@
 
 {#if View}
   {#key ui.space}
-    <div class="shard" class:bare={ui.space === 'home'} in:shardSlide out:shardSlide={{ out: true }}>
+    <div class="shard" class:bare={ui.space === 'home'} in:fade={{ duration: 340, easing: cubicOut }} out:fade={{ duration: 340, easing: cubicOut }}>
       <View />
     </div>
   {/key}

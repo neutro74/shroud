@@ -46,6 +46,12 @@
     clearTimeout(timer);
     open = true;
   }
+  // The hot edge is only the middle of the bottom, under the handle, and the pointer has to rest there a moment:
+  // passing over it (to a scrollbar, a taskbar, a corner) doesn't open the menu.
+  function dwell() {
+    clearTimeout(timer);
+    timer = setTimeout(show, 140);
+  }
   function hideSoon(ms = 280) {
     clearTimeout(timer);
     timer = setTimeout(() => (open = false), ms);
@@ -74,7 +80,7 @@
 <svelte:window onkeydown={onKey} />
 <svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
 
-<div class="edge" onpointerenter={show} role="presentation"></div>
+<div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} role="presentation"></div>
 {#if !open}
   <button class="handle" onclick={show} aria-label="Shards" transition:fade={{ duration: 200 }}><i></i></button>
 {/if}
@@ -85,7 +91,7 @@
     <div class="inner">
       <div class="grid">
         {#each shards as s, i (s.id)}
-          <button class="tile" class:on={ui.space === s.id} style:--i={i} onclick={() => pick(s.id)} title="Alt+Shift+{i + 1}">
+          <button class="tile" class:on={ui.space === s.id} style:--i={i} onclick={() => pick(s.id)}>
             <s.icon size={26} strokeWidth={1.5} />
             <span>{s.label}</span>
             {#if s.id === 'chat' && alerts}<i class="badge" in:scale>{alerts > 9 ? '9+' : alerts}</i>{/if}
@@ -129,9 +135,10 @@
 <style>
   .edge {
     position: fixed;
-    left: 0;
-    right: 0;
+    left: 50%;
     bottom: 0;
+    width: 320px;
+    translate: -50% 0;
     height: 6px;
     z-index: 860;
   }

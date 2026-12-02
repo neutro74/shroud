@@ -1,4 +1,4 @@
-// Fetches each cloak preset's real favicon and a capture of its public page into public/cloak.
+// Fetches each cloak preset's real favicon into public/cloak. (Cover pages are drawn by src/lib/covers.js.)
 // Run: node tools/cloak-assets.mjs [id ...]
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
@@ -61,9 +61,6 @@ for (const [id, url] of Object.entries(PRESETS)) {
     const raw = join(work, id + '.icon');
     writeFileSync(raw, await res.body());
     execFileSync('python3', ['-I', '-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1])\nif hasattr(im,"ico"):\n  im=im.ico.getimage(max(im.ico.sizes()))\nim=im.convert("RGBA").resize((64,64),Image.LANCZOS)\nim.save(sys.argv[2])', raw, join(out, id + '.png')]);
-    const shot = join(work, id + '.png');
-    await page.screenshot({ path: shot });
-    execFileSync('magick', [shot, '-quality', '72', join(out, id + '.webp')]);
     console.log(id.padEnd(10), res.status(), pick.slice(0, 90), '|', await page.title(), '|', page.url().slice(0, 70));
   } catch (e) {
     console.log(id, 'FAILED', e.message);

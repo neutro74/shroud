@@ -20,10 +20,14 @@ function guard() {
   clearInterval(watch);
   watch = setInterval(() => {
     if (!owner || !owner.isConnected || !owner.matches(':hover') || owner.closest('[inert]')) hide();
-  }, 250);
+  }, 200);
 }
-for (const ev of ['pointerdown', 'wheel', 'keydown', 'blur']) addEventListener(ev, () => owner && hide(), { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => owner && hide());
+const away = () => (owner || el?.classList.contains('on')) && hide();
+for (const ev of ['pointerdown', 'wheel', 'keydown', 'blur']) addEventListener(ev, away, { capture: true, passive: true });
+document.addEventListener('visibilitychange', away);
+// The pointer leaving the window (or into a page's frame) doesn't always reach the button.
+document.documentElement.addEventListener('pointerleave', away);
+addEventListener('pointerout', (e) => !e.relatedTarget && away(), true);
 
 function show(node, opts) {
   if (!node.isConnected || !node.matches(':hover')) return;
@@ -48,7 +52,7 @@ function show(node, opts) {
     t.style.left = `${Math.round(opts.side === 'left' ? r.left - tr.width - 10 : r.right + 10)}px`;
     t.style.top = `${Math.round(r.top + r.height / 2 - tr.height / 2)}px`;
     t.dataset.side = opts.side;
-    requestAnimationFrame(() => t.classList.add('on'));
+    reveal(node);
     return;
   }
   let x = r.left + r.width / 2 - tr.width / 2;
@@ -58,7 +62,13 @@ function show(node, opts) {
   t.style.left = `${Math.round(x)}px`;
   t.style.top = `${Math.round(y)}px`;
   t.dataset.side = below ? 'below' : 'above';
-  requestAnimationFrame(() => t.classList.add('on'));
+  reveal(node);
+}
+
+// Shown on the next frame, but only if it is still that button's: a hide in between (a click, the pointer leaving)
+// would otherwise be undone and leave the tooltip up with nothing to take it down.
+function reveal(node) {
+  requestAnimationFrame(() => owner === node && node.matches(':hover') && el.classList.add('on'));
 }
 
 function hide() {

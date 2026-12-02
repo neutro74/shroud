@@ -1,4 +1,5 @@
 <script>
+  import { tip } from '../../lib/tooltip.js';
   // The Apps Shard: a quiet grid of apps; one opens in place, with a bar to switch or go back.
   import { fly, fade, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
@@ -25,7 +26,7 @@
   <div class="app" in:scale={{ start: 0.97, duration: 320, easing: cubicOut, opacity: 0 }}>
     <!-- Back to the apps: a small tab on the left edge, faint until the pointer comes near. -->
     <div class="edge-back">
-      <button onclick={() => (ui.app = null)} aria-label="All apps" title="All apps"><ChevronLeft size={16} strokeWidth={2} /></button>
+      <button onclick={() => (ui.app = null)} use:tip={{ label: 'All apps', side: 'right' }}><ChevronLeft size={16} strokeWidth={2} /></button>
     </div>
     <div class="view">
       {#key current}

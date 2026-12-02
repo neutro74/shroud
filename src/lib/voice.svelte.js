@@ -40,6 +40,13 @@ function markSpeaking(uid, on) {
   if (on) voice.speaking[uid] = true;
   else delete voice.speaking[uid];
 }
+// Someone talking: lit until a short quiet after their last sound, so it doesn't flicker between words.
+const quietTimers = new Map();
+export function heard(uid, hold = 450) {
+  markSpeaking(uid, true);
+  clearTimeout(quietTimers.get(uid));
+  quietTimers.set(uid, setTimeout(() => markSpeaking(uid, false), hold));
+}
 
 /* ---------- sending ---------- */
 
@@ -66,8 +73,9 @@ async function startCapture() {
       audio.copyTo(pcm, { planeIndex: 0, format: 'f32-planar' });
       const level = rms(pcm);
       voice.level = voice.level * 0.7 + level * 0.3;
-      const loud = level > 0.012;
-      if (loud) hangover = 15;
+      // Quiet laptop microphones (with noise suppression) rarely pass 0.01, so the gate sits lower.
+      const loud = level > 0.006;
+      if (loud) hangover = 18;
       const talking = !voice.muted && (loud || hangover-- > 0);
       markSpeaking(myId, talking);
       if (talking && encoder.state === 'configured') encoder.encode(audio);
@@ -127,9 +135,8 @@ function peer(uid) {
         node.connect(gain);
         node.start(p.at);
         p.at += buf.duration;
-        markSpeaking(uid, rms(pcm) > 0.01);
-        clearTimeout(p.quiet);
-        p.quiet = setTimeout(() => markSpeaking(uid, false), 350);
+        // Lit while it plays, not when it arrives (it's buffered a little).
+        if (rms(pcm) > 0.004) setTimeout(() => heard(uid, 300), Math.max(0, (p.at - buf.duration - now) * 1000));
       } finally {
         audio.close();
       }

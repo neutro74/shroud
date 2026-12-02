@@ -1,4 +1,5 @@
 <script>
+  import { tip } from '../../lib/tooltip.js';
   // shroud://account: profile (with a live preview), account details, linked accounts, devices and sync.
   import { fly, fade, slide } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
@@ -284,10 +285,10 @@
                     <strong>{l.name}{#if l.verified}<span class="ver"><BadgeCheck size={14} /></span>{/if}</strong>
                     <span>{LINK_NAMES[l.kind]} · {l.verified ? 'Verified' : 'Not verified'}</span>
                   </div>
-                  <button class="icon-btn" title={l.shown ? 'Shown on profile' : 'Hidden from profile'} onclick={() => toggleShown(l)}>
+                  <button class="icon-btn" use:tip={l.shown ? 'Shown on profile' : 'Hidden from profile'} onclick={() => toggleShown(l)}>
                     {#if l.shown}<Eye size={16} />{:else}<EyeOff size={16} />{/if}
                   </button>
-                  <button class="icon-btn" title="Remove" onclick={() => unlink(l.kind)}><X size={16} /></button>
+                  <button class="icon-btn" use:tip={'Remove'} onclick={() => unlink(l.kind)}><X size={16} /></button>
                 </div>
               {/each}
             </div>
