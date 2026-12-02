@@ -73,13 +73,7 @@
     wheelLock = Date.now() + 260;
     if (next !== here) go(shards[next].id);
   }
-  // The dock at the bottom: dots at rest, the Shards' icons while pointed at.
-  let dockOpen = $state(false);
-  let dockTimer;
-  const dockIn = () => (clearTimeout(dockTimer), (dockTimer = setTimeout(() => (dockOpen = true), 60)));
-  const dockOut = () => (clearTimeout(dockTimer), (dockTimer = setTimeout(() => (dockOpen = false), 280)));
   function show() {
-    dockOpen = false;
     settling = false;
     clearTimeout(timer);
     open = true;
@@ -134,17 +128,9 @@
 
 <div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} role="presentation"></div>
 {#if !open}
-  <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="dock" class:open={dockOpen} onpointerenter={dockIn} onpointerleave={dockOut} onwheel={wheel} transition:fade={{ duration: 200 }}>
-    {#each shards as sh, i (sh.id)}
-      <button class="di" class:on={i === here} onclick={() => (dockOpen ? pick(sh.id) : show())} aria-label={sh.label} use:tip={dockOpen ? sh.label : ''}>
-        <i class="dot"></i>
-        <span class="ic"><sh.icon size={16} strokeWidth={1.8} /></span>
-        {#if sh.id === 'chat' && alerts}<b class="nb2"></b>{/if}
-      </button>
-    {/each}
-    <button class="dmore" onclick={show} aria-label="Open the Shards menu" use:tip={{ label: 'All Shards', keys: 'Alt+`' }}><ChevronUp size={15} strokeWidth={2} /></button>
-  </div>
+  <button class="dots" onclick={show} onwheel={wheel} aria-label="Shards" transition:fade={{ duration: 200 }}>
+    {#each shards as sh, i (sh.id)}<i class:on={i === here}></i>{/each}
+  </button>
 {/if}
 
 {#if open}
@@ -232,141 +218,41 @@
     height: 6px;
     z-index: 860;
   }
-  /* Where the Shards menu lives: a small frosted pill of dots (the Shard you're in is the long one). Pointed at,
-     it opens into the Shards' icons: click one to go there, scroll to step through them, or the arrow for the menu. */
-  .dock {
+  /* Where the Shards menu lives: a dot for each Shard, the one you're on a little bigger. Click for the menu, scroll
+     over them to switch. */
+  .dots {
     position: fixed;
     left: 50%;
-    bottom: 7px;
+    bottom: 0;
     translate: -50% 0;
     z-index: 861;
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: 7px;
     height: 18px;
-    padding: 0 8px;
-    border-radius: 99px;
-    background: color-mix(in srgb, var(--surface) 55%, transparent);
-    backdrop-filter: blur(14px) saturate(1.4);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--text) 8%, transparent),
-      0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent),
-      0 6px 20px -8px rgba(0, 0, 0, 0.6);
-    opacity: 0.8;
-    transition:
-      height 380ms var(--spring),
-      padding 380ms var(--spring),
-      gap 380ms var(--spring),
-      opacity 200ms,
-      background 240ms;
+    padding: 0 14px;
   }
-  .dock.open {
-    height: 42px;
-    padding: 0 6px;
-    gap: 2px;
-    opacity: 1;
-    background: color-mix(in srgb, var(--surface) 82%, transparent);
-  }
-  .di {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 8px;
-    height: 100%;
-    border-radius: 99px;
-    color: var(--muted);
-    transition:
-      width 380ms var(--spring),
-      background 160ms,
-      color 160ms;
-  }
-  .di.on {
-    width: 20px;
-  }
-  .dot {
-    grid-area: 1 / 1;
-    width: 4px;
-    height: 4px;
-    border-radius: 99px;
-    background: color-mix(in srgb, var(--text) 38%, transparent);
-    transition:
-      width 380ms var(--spring),
-      opacity 160ms,
-      background 200ms;
-  }
-  .di.on .dot {
-    width: 14px;
-    background: var(--text);
-  }
-  .ic {
-    grid-area: 1 / 1;
-    display: grid;
-    opacity: 0;
-    transform: scale(0.4);
-    transition:
-      opacity 180ms,
-      transform 320ms var(--spring);
-  }
-  .open .di {
-    width: 34px;
-    height: 32px;
-  }
-  .open .di:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .open .di.on {
-    background: color-mix(in srgb, var(--text) 12%, transparent);
-    color: var(--text);
-  }
-  .open .dot {
-    opacity: 0;
-  }
-  .open .ic {
-    opacity: 1;
-    transform: none;
-  }
-  .nb2 {
-    position: absolute;
-    top: 50%;
-    right: -1px;
-    width: 4px;
-    height: 4px;
-    margin-top: -6px;
+  .dots i {
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
-    background: var(--text);
-  }
-  .open .nb2 {
-    top: 5px;
-    right: 5px;
-    margin: 0;
-    width: 6px;
-    height: 6px;
-  }
-  .dmore {
-    display: grid;
-    place-items: center;
-    width: 0;
-    height: 32px;
-    margin-left: 0;
-    border-radius: 99px;
-    color: var(--muted);
-    opacity: 0;
-    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 30%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--bg) 35%, transparent);
     transition:
-      width 380ms var(--spring),
-      opacity 180ms,
-      margin 380ms var(--spring);
+      width 320ms var(--spring),
+      height 320ms var(--spring),
+      background 220ms;
   }
-  .open .dmore {
-    width: 30px;
-    margin-left: 4px;
-    opacity: 1;
-    box-shadow: -1px 0 0 0 var(--line);
+  .dots i.on {
+    width: 7px;
+    height: 7px;
+    background: color-mix(in srgb, var(--text) 85%, transparent);
   }
-  .dmore:hover {
-    color: var(--text);
-    background: var(--hover);
+  .dots:hover i {
+    background: color-mix(in srgb, var(--text) 50%, transparent);
+  }
+  .dots:hover i.on {
+    background: var(--text);
   }
   .scrim {
     position: fixed;
