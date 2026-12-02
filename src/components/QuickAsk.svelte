@@ -8,7 +8,7 @@
   import { markdown } from '../lib/markdown.js';
   import { toast } from '../lib/state.svelte.js';
   import { tip } from '../lib/tooltip.js';
-  import { ArrowUp, Square, ChevronLeft, SquarePen, Maximize2, MessageSquare, Copy, Check, X } from '@lucide/svelte';
+  import { ArrowUp, Square, ChevronLeft, Maximize2, MessageSquare, Copy, Check, X } from '@lucide/svelte';
 
   let { onback, onexpand } = $props();
   let text = $state('');
@@ -50,9 +50,12 @@
       stop();
     }
   }
-  function fresh() {
-    reset();
-    input?.focus();
+  // Back: from a conversation to the start (it stays in Recent), from the start to the Shards.
+  function back() {
+    if (chat.items.length) {
+      stop();
+      reset();
+    } else onback();
   }
   async function resume(c) {
     await openChat(c.id).catch(() => {});
@@ -60,17 +63,17 @@
   }
 </script>
 
-<div class="qa" class:chatting={chat.items.length} in:fly={{ y: 10, duration: 320, easing: cubicOut }}>
+<div class="qa">
   <div class="top">
-    <button class="ib" onclick={onback} use:tip={'Back'}><ChevronLeft size={17} strokeWidth={1.8} /></button>
+    <button class="ib" onclick={back} use:tip={chat.items.length ? 'New chat' : 'Back to Shards'}><ChevronLeft size={17} strokeWidth={1.8} /></button>
     <span class="ttl">{chat.title || 'Assistant'}</span>
-    {#if chat.items.length}<button class="ib" onclick={fresh} use:tip={'New chat'} in:fade><SquarePen size={15} strokeWidth={1.8} /></button>{/if}
     <button class="ib" onclick={onexpand} use:tip={'Open in Assistant'}><Maximize2 size={15} strokeWidth={1.8} /></button>
   </div>
 
-  <div class="log" bind:this={log} onscroll={onScroll}>
-    {#if !chat.items.length}
-      <div class="empty" in:fade={{ duration: 200 }}>
+  {#if !chat.items.length}
+    <div class="log home" in:fade={{ duration: 220, delay: 60 }}>
+      <div class="empty">
+        <h2>What can I help with?</h2>
         <div class="ideas">
           {#each IDEAS as q, i (q)}
             <button style:--i={i} onclick={() => submit(q)}>{q}</button>
@@ -85,7 +88,9 @@
           </div>
         {/if}
       </div>
-    {/if}
+    </div>
+  {:else}
+  <div class="log" bind:this={log} onscroll={onScroll} in:fade={{ duration: 220, delay: 60 }}>
     {#each chat.items as it, i (i)}
       {#if it.role === 'user'}
         <div class="u" in:fly={{ y: 6, duration: 240, easing: cubicOut }}>{it.text}</div>
@@ -110,6 +115,7 @@
       {/if}
     {/each}
   </div>
+  {/if}
 
   <form class="box" onsubmit={(e) => (e.preventDefault(), submit())}>
     <input bind:this={input} bind:value={text} onkeydown={onKey} placeholder={chat.items.length ? 'Reply' : 'Ask anything'} />
@@ -125,9 +131,7 @@
   .qa {
     display: flex;
     flex-direction: column;
-  }
-  .qa.chatting {
-    height: min(480px, 64vh);
+    height: min(460px, 62vh);
   }
   .top {
     display: flex;
@@ -172,6 +176,15 @@
     line-height: 1.55;
     overscroll-behavior: contain;
     mask-image: linear-gradient(to bottom, transparent, #000 10px);
+  }
+  .home {
+    justify-content: flex-end;
+  }
+  h2 {
+    margin: 0 0 4px 2px;
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
   }
   .empty {
     display: flex;

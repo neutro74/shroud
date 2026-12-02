@@ -16,7 +16,7 @@ const fail = (status, message) => {
 
 let ytP = null;
 let ytAt = 0;
-function yt() {
+export function yt() {
   if (!ytP || Date.now() - ytAt > 6 * 3600e3) {
     ytAt = Date.now();
     ytP = Innertube.create({ generate_session_locally: true, retrieve_player: true }).catch((e) => {
@@ -177,11 +177,13 @@ function streamUrlInfo(id, itag) {
 
 // GET /wisp/yt/<id>/<itag>: one stream, with Range.
 export async function serveStream(id, itag, req, res) {
-  if (!/^[\w-]{11}$/.test(id) || !/^\d+$/.test(itag)) return void res.writeHead(400).end();
+  if (!/^[\w-]{11}$/.test(id) || !/^(\d+|audio)$/.test(itag)) return void res.writeHead(400).end();
   const ctrl = new AbortController();
   res.on('close', () => ctrl.abort());
   try {
-    const n = Number(itag);
+    // "audio": the song's sound alone, whichever stream that is (the Music app).
+    const n = itag === 'audio' ? (await streams(id)).audio?.itag : Number(itag);
+    if (!n) throw new HttpError(404, 'No sound for that.');
     const size = await sizeOf(id, n);
     const mime = await streamUrlInfo(id, n);
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');

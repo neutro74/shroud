@@ -17,7 +17,7 @@
   let { edge = 'bottom', radius = 28, children, class: cls = '', style = '', onpointerenter, onpointerleave, label = '' } = $props();
 </script>
 
-<div class="ep {edge} {cls}" style="--r:{radius}px;{style}" {onpointerenter} {onpointerleave} role="dialog" aria-label={label} in:edgeSlide={{ edge }} out:edgeSlide={{ edge, out: true }}>
+<div class="ep {edge} {cls}" style="--r:{radius}px;{style}" {onpointerenter} {onpointerleave} role="dialog" aria-label={label} in:edgeSlide|global={{ edge }} out:edgeSlide|global={{ edge, out: true }}>
   <div class="shell">
     <span class="fillet a"></span>
     <span class="fillet b"></span>

@@ -63,6 +63,15 @@
     if (asking) return;
     timer = setTimeout(() => (open = false), ms);
   }
+  // The panel's height follows what's in it, smoothly (the Shards, or the assistant).
+  function autoheight(node) {
+    const inner = node.firstElementChild;
+    const fit = () => (node.style.height = inner.offsetHeight + 'px');
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(inner);
+    return { destroy: () => ro.disconnect() };
+  }
   function pick(id) {
     go(id);
     open = false;
@@ -98,10 +107,14 @@
 {#if open}
   <div class="scrim" transition:fade={{ duration: 240 }} onpointerdown={() => (open = false)} role="presentation"></div>
   <EdgePanel edge="bottom" radius={28} class={asking ? 'shards-panel asking' : 'shards-panel'} label="Shards" onpointerenter={show} onpointerleave={() => hideSoon()}>
+    <div class="sizer" use:autoheight>
     <div class="inner">
       {#if asking}
-        <QuickAsk onback={() => (asking = false)} onexpand={() => ((open = false), openApp('ai'))} />
+        <div class="pane" in:fade={{ duration: 240, delay: 110 }} out:fade={{ duration: 130 }}>
+          <QuickAsk onback={() => (asking = false)} onexpand={() => ((open = false), openApp('ai'))} />
+        </div>
       {:else}
+      <div class="pane" in:fade={{ duration: 240, delay: 110 }} out:fade={{ duration: 130 }}>
       <div class="grid">
         {#each shards as s, i (s.id)}
           <button class="tile" class:on={ui.space === s.id} style:--i={i} onclick={() => pick(s.id)}>
@@ -145,7 +158,9 @@
           </div>
         {/if}
       </div>
+      </div>
       {/if}
+    </div>
     </div>
   </EdgePanel>
 {/if}
@@ -199,8 +214,17 @@
   :global(.shards-panel.asking) {
     width: min(600px, calc(100vw - 80px));
   }
+  .sizer {
+    overflow: hidden;
+    transition: height 420ms var(--ease);
+  }
   .inner {
+    display: grid;
     padding: 14px 14px 12px;
+  }
+  .pane {
+    grid-area: 1 / 1;
+    min-width: 0;
   }
   .grid {
     display: grid;

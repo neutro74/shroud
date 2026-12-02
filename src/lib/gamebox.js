@@ -1,7 +1,8 @@
 // The games in the Games Shard: GameBox's packed games, which run in Veil's own player (public/play/) with
 // their engines and packs loaded from the neutro74/gb-build repository, and Garry's Web, which runs on its
 // own engine (with its addons, workshop and servers) under the same player. Art comes from Steam through the Pi.
-import { wispUrl, BASE } from './engines.js';
+import { wispUrl, BASE, asset } from './engines.js';
+import { ASSETS } from './assets.gen.js';
 import { account } from './account.svelte.js';
 
 export const GAMEBOX = { repo: 'neutro74/gb-build', ref: 'main' };
@@ -37,6 +38,8 @@ export function playUrl(g) {
     // Garry's Web plays under the player's Veil name, and as their Steam account when one is linked and verified.
     const me = account.user;
     Object.assign(p, { gweb: GARRYS_WEB_ROOT, player: me?.display || me?.username || '' });
+    // Its hub's WebSocket goes over the relay's HTTPS when the network stalls WebSockets (play/index.html).
+    Object.assign(p, { relay: wispUrl(''), wst: asset(ASSETS.httpTransport) });
     const steam = me?.links?.find((l) => l.kind === 'steam' && l.verified);
     if (steam && /^\d{17}$/.test(steam.id)) p.steam = String(BigInt(steam.id) - 76561197960265728n);
   } else Object.assign(p, { repo: GAMEBOX.repo, ref: GAMEBOX.ref });

@@ -95,7 +95,7 @@ const uvConfigText = template('uv-config.js');
 names.uvConfig = `${DIR}/${hash(fill(uvConfigText, { uvConfig: '' }))}.js`;
 writeFileSync(join(root, 'public', names.uvConfig), fill(uvConfigText));
 
-emit('httpTransport', Buffer.from(template('http-transport.js')), '.js');
+emit('httpTransport', Buffer.from(fill(template('http-transport.js'))), '.js');
 emit('cacheTransport', Buffer.from(template('cache-transport.js')), '.js');
 emit('baremuxAdapter', Buffer.from(fill(template('baremux-adapter.js'))), '.js');
 writeFileSync(join(root, 'public', 'sw.js'), fill(template('sw.js')));

@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { Transform, Readable } from 'node:stream';
 import { aiChat } from './ai.mjs';
 import { handleApi } from './api.mjs';
+import { socketCall } from './http-sockets.mjs';
 
 export const stats = (globalThis.shroudStats = { pages: 0, api: 0, ai: 0, sockets: 0, since: Date.now() });
 
@@ -113,6 +114,30 @@ function reply(res, cors, ks, info, body) {
   body.pipe(xor);
 }
 
+// Where a carried WebSocket may go: the same rules as pages, except this server's own public address (Garry's Web's hub
+// lives there), which is reached as any visitor would and told who the visitor really is.
+const OWN = (() => {
+  try {
+    return new URL(process.env.PUBLIC_URL).hostname;
+  } catch {
+    return '';
+  }
+})();
+function socketCheck(ip) {
+  const check = (target) => {
+    const port = Number(target.port || (target.protocol === 'wss:' ? 443 : 80));
+    if (port !== 80 && port !== 443 && port < 1024) return 'port not allowed';
+    const host = target.hostname.replace(/^\[|\]$/g, '');
+    if (host === OWN) return null;
+    if (net.isIP(host) && isBlocked(host)) return `${host} is not a public address`;
+    return null;
+  };
+  check.lookupFor = (target) => (target.hostname === OWN ? undefined : safeLookup);
+  check.forwarded = ip;
+  check.own = (target) => !!OWN && target.hostname === OWN;
+  return check;
+}
+
 export function httpRelay({ origins }) {
   return async function handle(req, res, auth, key) {
     const origin = req.headers.origin;
@@ -168,6 +193,17 @@ export function httpRelay({ origins }) {
       const out = await aiChat(body, ctrl.signal);
       if (out.status !== 200) return reply(res, cors, ks, { s: out.status, t: '', h: [['content-type', 'text/plain']] }, Readable.from([out.text]));
       return reply(res, cors, ks, { s: 200, t: 'OK', h: [['content-type', 'application/x-ndjson']] }, out.stream);
+    }
+
+    // WebSockets carried over these requests (http-sockets.mjs).
+    const ws = /^shroud-ws:(open|poll|send|close)$/.exec(String(meta.u));
+    if (ws) {
+      if (ws[1] === 'open') stats.sockets++;
+      const ctrl = new AbortController();
+      res.on('close', () => ctrl.abort());
+      const ip = (process.env.TRUST_PROXY === '1' && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress;
+      const out = await socketCall(ws[1], body, key, socketCheck(ip), ctrl.signal);
+      return reply(res, cors, ks, { s: out.status, t: '', h: [['content-type', 'application/json']] }, Readable.from([JSON.stringify(out.json)]));
     }
 
     stats.pages++;

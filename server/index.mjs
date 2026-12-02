@@ -117,7 +117,7 @@ const server = http.createServer((req, res) => {
   }
   // YouTube: streams and downloads for signed-in people (the key is in the address, as a <video> can't send it),
   // pictures for anyone.
-  const yts = /^\/wisp\/yt\/([^/]+)\/([\w-]{11})\/(\d+|download)$/.exec(url.pathname);
+  const yts = /^\/wisp\/yt\/([^/]+)\/([\w-]{11})\/(\d+|download|audio)$/.exec(url.pathname);
   if (yts && (req.method === 'GET' || req.method === 'HEAD')) {
     const auth = resolveKey(decodeURIComponent(yts[1]));
     if (!auth?.user) {

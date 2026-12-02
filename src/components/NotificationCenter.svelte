@@ -13,6 +13,14 @@
   import { Bell, CheckCheck, Trash2, X } from '@lucide/svelte';
 
   let box = $state();
+  // Clicks inside a web page never reach Veil, so a page taking focus, or another Shard, closes it too.
+  let space = ui.space;
+  $effect(() => {
+    if (ui.space !== space) {
+      space = ui.space;
+      center.open = false;
+    }
+  });
   let opened = 0;
   $effect(() => {
     if (center.open) {
@@ -54,6 +62,7 @@
     } else if (center.open && e.key === 'Escape') center.open = false;
   }}
   onpointerdown={(e) => center.open && box && !box.contains(e.target) && !e.target.closest?.('.bell, .toast') && (center.open = false)}
+  onblur={() => setTimeout(() => center.open && document.activeElement?.tagName === 'IFRAME' && (center.open = false))}
 />
 
 {#if center.open}
@@ -67,6 +76,7 @@
           <button class="icon-btn" use:tip={'Mark all read'} onclick={() => markRead()} disabled={!unread}><CheckCheck size={16} /></button>
           <button class="icon-btn" use:tip={'Clear all'} onclick={() => clearNote()}><Trash2 size={15} /></button>
         {/if}
+        <button class="icon-btn" use:tip={'Close'} onclick={() => (center.open = false)}><X size={16} /></button>
       </header>
       <div class="list">
         {#each groups as [label, list] (label)}
