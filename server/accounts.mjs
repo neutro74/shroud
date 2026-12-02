@@ -279,7 +279,7 @@ export const routes = {
     return {};
   },
 
-  'GET /auth/me': ({ user }) => ({ user: selfUser(user), announcement: getConfig('announcement', null), features: getConfig('features', {}) }),
+  'GET /auth/me': ({ user }) => ({ user: selfUser(user), announcement: getConfig('announcement', null), features: getConfig('features', {}), links: getConfig('links', {}) }),
 
   'GET /auth/sessions': ({ user, auth }) => ({
     sessions: q('SELECT hash, created, seen, agent FROM sessions WHERE user = ? ORDER BY seen DESC').all(user.id).map((s) => ({ id: s.hash.slice(0, 12), created: s.created, seen: s.seen, agent: s.agent, current: s.hash === auth.session })),
@@ -483,13 +483,22 @@ export const routes = {
     return { items: rows };
   },
 
-  'GET /admin/config': () => ({ announcement: getConfig('announcement', null), features: getConfig('features', {}) }),
+  'GET /admin/config': () => ({ announcement: getConfig('announcement', null), features: getConfig('features', {}), links: getConfig('links', {}) }),
 
   'POST /admin/config': ({ user, body }) => {
     if ('announcement' in body) {
       const a = body.announcement;
       setConfig('announcement', a && a.text ? { text: text(a.text, 300), tone: ['info', 'warn', 'good'].includes(a.tone) ? a.tone : 'info', id: Date.now() } : null);
       audit(user.id, 'announcement', a?.text ?? 'cleared');
+    }
+    // Community links shown in About (a Discord invite, for now). Empty clears it.
+    if (body.links && typeof body.links === 'object' && 'discord' in body.links) {
+      const l = getConfig('links', {});
+      const d = String(body.links.discord ?? '').trim();
+      if (d && !/^https:\/\/(discord\.gg|(www\.)?discord\.com\/invite)\/[\w-]{2,40}\/?$/.test(d)) fail(400, 'That isn’t a Discord invite link (https://discord.gg/…).');
+      l.discord = d || null;
+      setConfig('links', l);
+      audit(user.id, 'links', d || 'cleared');
     }
     if (body.features && typeof body.features === 'object') {
       const f = getConfig('features', {});

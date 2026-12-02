@@ -10,6 +10,7 @@ export const account = $state({
   user: null,
   announcement: null,
   features: {},
+  links: {},
   error: '',
   sync: { busy: false, at: 0, error: '' },
 });
@@ -107,6 +108,7 @@ export async function checkSession() {
     account.user = r.user;
     account.announcement = r.announcement;
     account.features = r.features ?? {};
+    account.links = r.links ?? {};
     account.status = 'in';
     afterSignIn();
   } catch (e) {
@@ -124,6 +126,7 @@ export async function refreshMe() {
     account.user = r.user;
     account.announcement = r.announcement;
     account.features = r.features ?? {};
+    account.links = r.links ?? {};
   } catch {}
 }
 

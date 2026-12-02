@@ -24,7 +24,7 @@
   let invites = $state([]);
   let users = $state([]);
   let auditItems = $state([]);
-  let config = $state({ announcement: null, features: {} });
+  let config = $state({ announcement: null, features: {}, links: {} });
 
   const NAV = $derived([
     { id: 'overview', label: 'Overview', icon: Gauge },
@@ -121,6 +121,19 @@
     config = await api('POST', '/admin/config', { announcement: clear ? null : { text: annText, tone: annTone } });
     account.announcement = config.announcement;
     toast(clear ? 'Announcement removed' : 'Announcement posted', { icon: 'check' });
+  }
+  let discordLink = $state('');
+  $effect(() => {
+    discordLink = config.links?.discord ?? '';
+  });
+  async function saveLinks() {
+    try {
+      config = await api('POST', '/admin/config', { links: { discord: discordLink.trim() } });
+      account.links = config.links ?? {};
+      toast(discordLink.trim() ? 'Discord link saved' : 'Discord link removed', { icon: 'check' });
+    } catch (e) {
+      toast(e.message, { icon: 'alert' });
+    }
   }
   const FEATURES = [
     ['assistant', 'Assistant', 'The AI assistant, in the rail and its own page.'],
@@ -308,6 +321,14 @@
                 <span class="grow"></span>
                 {#if config.announcement}<button class="btn" onclick={() => saveAnn(true)}>Remove</button>{/if}
                 <button class="btn primary" disabled={!annText.trim()} onclick={() => saveAnn()}>Post</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h4>Community</h4>
+              <p class="hint">A Discord invite here shows as Join in everyone’s Settings › About.</p>
+              <div class="row">
+                <input class="field" bind:value={discordLink} placeholder="https://discord.gg/…" spellcheck="false" />
+                <button class="btn primary" disabled={(discordLink.trim() || null) === (config.links?.discord ?? null)} onclick={saveLinks}>Save</button>
               </div>
             </div>
             <div class="panel">
@@ -721,6 +742,15 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .hint {
+    margin: -4px 0 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .row .field {
+    flex: 1;
+    min-width: 0;
   }
   .row {
     display: flex;
