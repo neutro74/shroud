@@ -1,7 +1,7 @@
 <script>
   // Every Shard except the browser (App.svelte keeps that one). A Shard is built the first time you open it and then
   // kept, so it stays as you left it (an open app, a call in Discord, a scrolled list). Switching fades through: the
-  // one you leave sinks back and fades, then the one you open rises into place.
+  // one you leave fades out, then the one you open fades in.
   import { ui } from '../lib/state.svelte.js';
   import HomeShard from './shards/Home.svelte';
   import AppsShard from './shards/Apps.svelte';
@@ -11,14 +11,20 @@
 
   const VIEWS = { home: HomeShard, chat: Chat, games: GamesShard, apps: AppsShard, settings: SettingsShard };
   let seen = $state({});
+  // Which one is showing trails ui.space by two frames, so a Shard built just now is first drawn hidden and then
+  // fades in (otherwise it would appear at once, with nothing to fade from).
+  let active = $state(ui.space);
   $effect.pre(() => {
-    if (VIEWS[ui.space] && !seen[ui.space]) seen[ui.space] = true;
+    const s = ui.space;
+    if (VIEWS[s] && !seen[s]) seen[s] = true;
+    let f = requestAnimationFrame(() => (f = requestAnimationFrame(() => (active = s))));
+    return () => cancelAnimationFrame(f);
   });
 </script>
 
 {#each Object.entries(VIEWS) as [id, View] (id)}
   {#if seen[id]}
-    <div class="shard" class:on={ui.space === id} class:bare={id === 'home'} inert={ui.space !== id} data-shard={id}>
+    <div class="shard" class:on={active === id} class:bare={id === 'home'} inert={ui.space !== id} data-shard={id}>
       <View />
     </div>
   {/if}
@@ -33,20 +39,16 @@
     background: var(--bg);
     opacity: 0;
     visibility: hidden;
-    transform: scale(0.982);
     transition:
-      opacity 200ms cubic-bezier(0.4, 0, 1, 1),
-      transform 240ms cubic-bezier(0.4, 0, 1, 1),
-      visibility 0s 240ms;
+      opacity 220ms cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s 220ms;
   }
   .shard.on {
     z-index: 6;
     opacity: 1;
     visibility: visible;
-    transform: none;
     transition:
-      opacity 380ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms,
-      transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms,
+      opacity 420ms cubic-bezier(0.2, 0.8, 0.2, 1) 140ms,
       visibility 0s;
   }
   .shard.bare {
@@ -55,7 +57,6 @@
   @media (prefers-reduced-motion: reduce) {
     .shard,
     .shard.on {
-      transform: none;
       transition-duration: 1ms;
     }
   }
