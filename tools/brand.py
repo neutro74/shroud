@@ -136,3 +136,33 @@ def animated_mark(c, shadow):
     return svg(64, 64, f'<g transform="scale(2)"><ellipse class="sh" cx="16" cy="31" rx="7" ry="1" fill="{shadow}" opacity="0.5"/><g class="f"><path d="{BODY}" fill="{c}"/><path class="e" d="{SLIT}" fill="{PAPER if c == INK else INK}"/></g></g>', '', anim_style)
 write('mark-animated-white.svg', animated_mark(INK, '#000'))
 write('mark-animated-black.svg', animated_mark(PAPER, '#000'))
+
+# How Veil works, as a picture for the README: your browser, the Veil server, the web.
+def diagram():
+    W, H = 1280, 420
+    boxes = [
+        (50, 'Your browser', ['Veil app', 'Proxy engine', 'Encryption (TLS)']),
+        (490, 'Veil server', ['Relay', 'Accounts and chat', 'YouTube, music, assistant']),
+        (930, 'The web', ['The sites you visit']),
+    ]
+    bw, by, bh = 300, 90, 250
+    parts = [f'<rect width="{W}" height="{H}" rx="28" fill="#0b0b0c"/>']
+    for x, title, lines in boxes:
+        parts.append(f'<rect x="{x}" y="{by}" width="{bw}" height="{bh}" rx="22" fill="#18181b" stroke="#27272a" stroke-width="2"/>')
+        d, w, _ = text_path(title, 28, 650, -0.01)
+        parts.append(f'<path d="{d}" fill="{INK}" transform="translate({x + 28} {by + 58})"/>')
+        for i, line in enumerate(lines):
+            d, w, _ = text_path(line, 20, 420, 0)
+            parts.append(f'<circle cx="{x + 34}" cy="{by + 106 + i * 40 - 7}" r="3" fill="#71717a"/>')
+            parts.append(f'<path d="{d}" fill="#a1a1aa" transform="translate({x + 48} {by + 106 + i * 40})"/>')
+    # Arrows between the boxes, with what travels along them.
+    for x1, x2, label in ((350, 490, 'Encrypted'), (790, 930, 'Encrypted')):
+        y = by + bh / 2
+        parts.append(f'<line x1="{x1 + 16}" y1="{y}" x2="{x2 - 22}" y2="{y}" stroke="#52525b" stroke-width="2.5" stroke-dasharray="7 7"/>')
+        parts.append(f'<path d="M{x2 - 26} {y - 9} L{x2 - 14} {y} L{x2 - 26} {y + 9}" fill="none" stroke="#a1a1aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')
+        d, w, _ = text_path(label, 16, 500, 0)
+        parts.append(f'<path d="{d}" fill="#71717a" transform="translate({(x1 + x2) / 2 - w / 2} {y - 18})"/>')
+    d, w, _ = text_path('The server only moves encrypted traffic and sees which sites you reach, not what is on them.', 18, 420, 0)
+    parts.append(f'<path d="{d}" fill="#71717a" transform="translate({(W - w) / 2} {H - 26})"/>')
+    write('how-it-works.svg', svg(W, H, ''.join(parts)))
+diagram()
