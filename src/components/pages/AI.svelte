@@ -10,13 +10,12 @@
   import Assistant from '../Assistant.svelte';
   import Modal from '../ui/Modal.svelte';
   import Switch from '../ui/Switch.svelte';
-  import { SquarePen, Search, Pin, PinOff, Pencil, Trash2, SlidersHorizontal, Brain, Sparkles, X, Plus, PanelLeftClose, PanelLeft } from '@lucide/svelte';
+  import AppShell from '../ui/AppShell.svelte';
+  import { SquarePen, Search, Pin, PinOff, Pencil, Trash2, SlidersHorizontal, Brain, Sparkles, X, Plus } from '@lucide/svelte';
 
   let q = $state('');
   let renaming = $state(null);
   let personal = $state(false);
-  let side = $state(localStorage.getItem('shroud:ai-side') !== '0');
-  $effect(() => localStorage.setItem('shroud:ai-side', side ? '1' : '0'));
   $effect(() => {
     if (!library.loaded) loadLibrary();
     if (!library.memLoaded) loadMemories();
@@ -62,64 +61,55 @@
   ];
 </script>
 
-<div class="aip">
-  {#if side}
-    <aside class="list" transition:fly={{ x: -24, duration: 280, easing: cubicOut }}>
-      <div class="top">
-        <button class="newb" onclick={reset}><SquarePen size={15} /> New chat</button>
-        <button class="icon-btn" use:tip={'Hide chats'} onclick={() => (side = false)}><PanelLeftClose size={16} /></button>
-      </div>
-      <label class="srch"><Search size={14} /><input bind:value={q} placeholder="Search chats" /></label>
-      <div class="scroll">
-        {#if !library.loaded}
-          {#each Array(6) as _, i (i)}<div class="sk" style:width="{55 + ((i * 31) % 35)}%"></div>{/each}
-        {/if}
-        {#each groups as [label, items] (label)}
-          <h5>{label}</h5>
-          {#each items as c (c.id)}
-            <div class="row" class:on={c.id === chat.id} animate:flip={{ duration: 240 }} transition:slide={{ duration: 180 }}>
-              {#if renaming?.id === c.id}
-                <!-- svelte-ignore a11y_autofocus -->
-                <input class="ren" bind:value={renaming.title} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
-              {:else}
-                <button class="ct" onclick={() => openChat(c.id).catch((e) => toast(e.message, { icon: 'alert' }))}>{c.title}</button>
-                <span class="acts">
-                  <button use:tip={c.pinned ? 'Unpin' : 'Pin'} onclick={() => pinChat(c.id, !c.pinned)}>{#if c.pinned}<PinOff size={13} />{:else}<Pin size={13} />{/if}</button>
-                  <button use:tip={'Rename'} onclick={() => (renaming = { id: c.id, title: c.title })}><Pencil size={13} /></button>
-                  <button class="bad" use:tip={'Delete'} onclick={() => deleteChat(c.id)}><Trash2 size={13} /></button>
-                </span>
-              {/if}
-            </div>
-          {/each}
-        {:else}
-          {#if library.loaded}<p class="none">{q ? 'No chats match.' : 'Your chats will be saved here.'}</p>{/if}
+<AppShell id="ai" title={chat.title || 'New chat'} icon={Sparkles}>
+  {#snippet side()}
+    <button class="s-new" onclick={reset}><SquarePen size={16} /> New chat</button>
+    <label class="s-item srch"><Search size={15} /><input bind:value={q} placeholder="Search chats" /></label>
+    <div class="s-div"></div>
+    <div class="s-scroll">
+      {#if !library.loaded}
+        {#each Array(6) as _, i (i)}<div class="sk" style:width="{55 + ((i * 31) % 35)}%"></div>{/each}
+      {/if}
+      {#each groups as [label, items] (label)}
+        <div class="s-label">{label}</div>
+        {#each items as c (c.id)}
+          <div class="s-item" class:on={c.id === chat.id} animate:flip={{ duration: 240 }} transition:slide={{ duration: 180 }}>
+            {#if renaming?.id === c.id}
+              <!-- svelte-ignore a11y_autofocus -->
+              <input class="ren" bind:value={renaming.title} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
+            {:else}
+              <button class="s-text ct" onclick={() => openChat(c.id).catch((e) => toast(e.message, { icon: 'alert' }))}>{c.title}</button>
+              <span class="s-acts">
+                <button use:tip={c.pinned ? 'Unpin' : 'Pin'} onclick={() => pinChat(c.id, !c.pinned)}>{#if c.pinned}<PinOff size={13} />{:else}<Pin size={13} />{/if}</button>
+                <button use:tip={'Rename'} onclick={() => (renaming = { id: c.id, title: c.title })}><Pencil size={13} /></button>
+                <button use:tip={'Delete'} onclick={() => deleteChat(c.id)}><Trash2 size={13} /></button>
+              </span>
+            {/if}
+          </div>
         {/each}
-      </div>
-      <button class="pers" onclick={() => (personal = true)}>
+      {:else}
+        {#if library.loaded}<p class="none">{q ? 'No chats match.' : 'Your chats will be saved here.'}</p>{/if}
+      {/each}
+    </div>
+    <div class="s-foot">
+      <div class="s-div"></div>
+      <button class="s-item" onclick={() => (personal = true)}>
         <SlidersHorizontal size={15} />
         <span>Personalize</span>
-        {#if library.memories.length}<em><Brain size={12} /> {library.memories.length}</em>{/if}
+        {#if library.memories.length}<em class="mc"><Brain size={12} /> {library.memories.length}</em>{/if}
       </button>
-    </aside>
-  {/if}
-
-  <section class="main">
-    <header class="bar">
-      {#if !side}<button class="icon-btn" use:tip={'Show chats'} onclick={() => (side = true)} in:fade><PanelLeft size={16} /></button>{/if}
-      {#key chat.id}
-        <h2 in:fly={{ y: 4, duration: 220 }}>{chat.title || 'New chat'}</h2>
-      {/key}
-      <span class="grow"></span>
-      <div class="seg">
-        <span class="thumb" class:right={settings.ai.effort === 'high'}></span>
-        <button class:on={settings.ai.effort !== 'high'} onclick={() => (settings.ai.effort = 'low')}>Quick</button>
-        <button class:on={settings.ai.effort === 'high'} onclick={() => (settings.ai.effort = 'high')}>Deep</button>
-      </div>
-      {#if !side}<button class="icon-btn" use:tip={'New chat'} onclick={reset}><SquarePen size={16} /></button>{/if}
-    </header>
-    <div class="thread"><Assistant page /></div>
-  </section>
-</div>
+    </div>
+  {/snippet}
+  {#snippet trail()}
+    <div class="seg">
+      <span class="thumb" class:right={settings.ai.effort === 'high'}></span>
+      <button class:on={settings.ai.effort !== 'high'} onclick={() => (settings.ai.effort = 'low')}>Quick</button>
+      <button class:on={settings.ai.effort === 'high'} onclick={() => (settings.ai.effort = 'high')}>Deep</button>
+    </div>
+    <button class="icon-btn" use:tip={'New chat'} onclick={reset}><SquarePen size={16} /></button>
+  {/snippet}
+  <div class="thread"><Assistant page /></div>
+</AppShell>
 
 {#if personal}
   <Modal onclose={() => (personal = false)} width={520} label="Personalize">
@@ -174,211 +164,60 @@
 {/if}
 
 <style>
-  .aip {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    background: var(--bg);
-  }
-  .list {
-    width: 264px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px 10px 10px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .top {
-    display: flex;
-    gap: 6px;
-  }
-  .newb {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 38px;
-    padding: 0 12px;
-    border-radius: 11px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-weight: 550;
-    transition:
-      background var(--t-fast),
-      transform var(--t) var(--spring);
-  }
-  .newb:hover {
-    background: var(--surface2);
-  }
-  .newb:active {
-    transform: scale(0.97);
-  }
   .srch {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 10px;
-    color: var(--faint);
-  }
-  .srch:focus-within {
-    background: var(--surface);
+    cursor: text;
   }
   .srch input {
     flex: 1;
     min-width: 0;
-    background: none;
     border: 0;
     outline: none;
-  }
-  .scroll {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    margin: 0 -4px;
-    padding: 0 4px;
+    background: none;
+    color: var(--text);
+    font: 13.5px var(--font);
   }
   .sk {
-    height: 12px;
-    margin: 14px 8px;
+    height: 14px;
+    margin: 11px 11px;
     border-radius: 6px;
-    background: var(--surface2);
-    animation: pulse 1.3s ease-in-out infinite;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    animation: pulse 1.4s ease-in-out infinite;
   }
   @keyframes pulse {
     50% {
-      opacity: 0.5;
+      opacity: 0.4;
     }
   }
-  h5 {
-    margin: 14px 8px 4px;
-    font-size: 11px;
-    font-weight: 650;
-    color: var(--faint);
-  }
-  .row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    border-radius: 9px;
-    transition: background var(--t-fast);
-  }
-  .row:hover {
-    background: var(--hover);
-  }
-  .row.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-  }
   .ct {
-    flex: 1;
-    min-width: 0;
-    height: 34px;
-    padding: 0 9px;
+    height: 36px;
+    color: inherit;
     text-align: left;
-    color: var(--muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
-    mask-image: linear-gradient(90deg, #000 80%, transparent);
-  }
-  .row.on .ct,
-  .row:hover .ct {
-    color: var(--text);
-  }
-  .acts {
-    position: absolute;
-    right: 4px;
-    display: flex;
-    gap: 1px;
-    opacity: 0;
-    transition: opacity var(--t-fast);
-  }
-  .row:hover .acts {
-    opacity: 1;
-  }
-  .acts button {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
-    background: var(--surface2);
-    color: var(--muted);
-  }
-  .acts button:hover {
-    color: var(--text);
-  }
-  .acts .bad:hover {
-    color: #ff8f8f;
   }
   .ren {
     flex: 1;
-    height: 32px;
+    min-width: 0;
+    height: 28px;
     padding: 0 8px;
+    border: 0;
     border-radius: 8px;
-    background: var(--surface2);
-    border: 1px solid var(--line);
     outline: none;
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+    font: 13.5px var(--font);
   }
   .none {
-    margin: 12px 8px;
-    color: var(--faint);
+    margin: 10px 11px;
     font-size: 12.5px;
+    color: var(--faint);
   }
-  .pers {
+  .mc {
     display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 38px;
-    padding: 0 10px;
-    border-radius: 10px;
-    color: var(--muted);
-  }
-  .pers:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .pers span {
-    flex: 1;
-    text-align: left;
-  }
-  .pers em {
-    display: inline-flex;
     align-items: center;
     gap: 4px;
     font-style: normal;
-    font-size: 11px;
-    padding: 2px 7px;
-    border-radius: 99px;
-    background: var(--surface2);
-  }
-  .main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 52px;
-    flex: none;
-    padding: 0 14px 0 18px;
-  }
-  .bar h2 {
-    margin: 0;
-    min-width: 0;
-    font-size: 15px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .grow {
-    flex: 1;
+    font-size: 11.5px;
+    color: var(--faint);
   }
   .seg {
     position: relative;
@@ -417,8 +256,8 @@
     transform: translateX(100%);
   }
   .thread {
-    flex: 1;
-    min-height: 0;
+    position: absolute;
+    inset: 0;
   }
   .dlg {
     display: flex;

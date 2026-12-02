@@ -5,7 +5,7 @@
   import { fade, fly, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { putFile, getFile, deleteFile, forgetUrl } from '../../lib/db.js';
-  import { settings, toast } from '../../lib/state.svelte.js';
+  import { settings, toast, ui } from '../../lib/state.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import { Hand, PenLine, Highlighter, Eraser, Minus, MoveUpRight, Square, Circle, Type, Undo2, Redo2, Download, Trash2, ArrowLeft, Plus, ZoomIn, ZoomOut, Copy, X } from '@lucide/svelte';
 
@@ -518,7 +518,7 @@
   const cursor = $derived(tool === 'hand' ? 'grab' : tool === 'text' ? 'text' : tool === 'eraser' ? 'cell' : 'crosshair');
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={(e) => e.code === 'Space' && (spaceDown = false)} />
+<svelte:window onkeydown={(e) => ui.space === 'apps' && onKey(e)} onkeyup={(e) => e.code === 'Space' && (spaceDown = false)} />
 
 {#if !open}
   <div class="gal" in:fade={{ duration: 220 }}>

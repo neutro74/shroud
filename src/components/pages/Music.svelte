@@ -11,6 +11,7 @@
   import Track from '../music/Track.svelte';
   import Tile from '../music/Tile.svelte';
   import PlayerBar from '../music/PlayerBar.svelte';
+  import AppShell from '../ui/AppShell.svelte';
   import { House, Search, Heart, ListMusic, Plus, ChevronLeft, Play, Shuffle, X, Trash2, Pencil, Radio, Music2, ChevronDown } from '@lucide/svelte';
 
   const v = $derived(mus.view);
@@ -98,37 +99,39 @@
   };
 </script>
 
-<div class="mu" class:panel={mus.panel}>
-  <nav>
-    <div class="brand"><Music2 size={20} strokeWidth={1.8} /> Music</div>
-    <button class:on={v.name === 'home'} onclick={() => go({ name: 'home' })}><House size={18} /> Home</button>
-    <button class:on={v.name === 'search'} onclick={() => document.querySelector('.mu-search input')?.focus()}><Search size={18} /> Search</button>
-    <button class:on={v.name === 'liked'} onclick={() => go({ name: 'liked' })}><Heart size={18} /> Liked songs</button>
-    <div class="lists">
-      <div class="lh"><span>Playlists</span><button onclick={makeList} use:tip={'New playlist'}><Plus size={15} /></button></div>
+<AppShell id="music" title="Music" icon={Music2}>
+  {#snippet side()}
+    <button class="s-item" class:on={v.name === 'home'} onclick={() => go({ name: 'home' })}><House size={16} /> <span>Home</span></button>
+    <button class="s-item" class:on={v.name === 'search'} onclick={() => document.querySelector('.mu-search input')?.focus()}><Search size={16} /> <span>Search</span></button>
+    <button class="s-item" class:on={v.name === 'liked'} onclick={() => go({ name: 'liked' })}><Heart size={16} /> <span>Liked songs</span>{#if mlib.data.liked.length}<em class="cnt">{mlib.data.liked.length}</em>{/if}</button>
+    <div class="s-div"></div>
+    <button class="s-new" onclick={makeList}><Plus size={16} /> New playlist</button>
+    <div class="s-scroll">
       {#each mlib.data.lists as l (l.id)}
-        <button class="pl" class:on={v.name === 'list' && v.id === l.id} onclick={() => go({ name: 'list', id: l.id })}><ListMusic size={16} /><span>{l.name}</span></button>
+        <button class="s-item" class:on={v.name === 'list' && v.id === l.id} onclick={() => go({ name: 'list', id: l.id })}><ListMusic size={16} /><span>{l.name}</span></button>
       {:else}
         <p class="empty">Make a playlist to keep songs together.</p>
       {/each}
     </div>
-  </nav>
-
+  {/snippet}
+  {#snippet lead()}
+    {#if mus.back.length}<button class="icon-btn" onclick={goBack} use:tip={'Back'} transition:fade={{ duration: 120 }}><ChevronLeft size={17} /></button>{/if}
+  {/snippet}
+  {#snippet center()}
+    <form class="s-search mu-search" onsubmit={(e) => (e.preventDefault(), search())}>
+      <Search size={15} />
+      <input bind:value={q} placeholder="Songs, artists, albums" onfocus={() => (focused = true)} onblur={() => setTimeout(() => (focused = false), 150)} />
+      {#if q}<button type="button" class="clr" onclick={() => ((q = ''), (sugg = []))} aria-label="Clear"><X size={14} /></button>{/if}
+      {#if sugg.length && focused}
+        <div class="sugg" transition:fly={{ y: -4, duration: 160 }}>
+          {#each sugg as s (s)}<button type="button" onmousedown={() => search(s)}><Search size={14} />{s}</button>{/each}
+        </div>
+      {/if}
+    </form>
+  {/snippet}
+  {#snippet bottom()}<PlayerBar />{/snippet}
+<div class="mu" class:panel={mus.panel}>
   <main class="mu-main">
-    <div class="top">
-      {#if mus.back.length}<button class="back" onclick={goBack} use:tip={'Back'} transition:fade={{ duration: 120 }}><ChevronLeft size={18} /></button>{/if}
-      <form class="mu-search" onsubmit={(e) => (e.preventDefault(), search())}>
-        <Search size={17} />
-        <input bind:value={q} placeholder="Songs, artists, albums" onfocus={() => (focused = true)} onblur={() => setTimeout(() => (focused = false), 150)} />
-        {#if q}<button type="button" onclick={() => ((q = ''), (sugg = []))} aria-label="Clear"><X size={15} /></button>{/if}
-        {#if sugg.length && focused}
-          <div class="sugg" transition:fly={{ y: -4, duration: 160 }}>
-            {#each sugg as s (s)}<button type="button" onmousedown={() => search(s)}><Search size={14} />{s}</button>{/each}
-          </div>
-        {/if}
-      </form>
-    </div>
-
     {#key v}
       <div class="view" in:fly={{ y: 8, duration: 300, easing: cubicOut }}>
         {#if err}
@@ -343,106 +346,27 @@
     </div>
   {/if}
 
-  <div class="bar"><PlayerBar /></div>
 </div>
+</AppShell>
 
 <style>
   .mu {
     position: absolute;
     inset: 0;
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
-    background: var(--bg);
+    grid-template-columns: minmax(0, 1fr);
   }
   .mu.panel {
-    grid-template-columns: 240px minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 330px;
   }
-  nav {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-height: 0;
-    padding: 22px 14px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 10px 18px;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-  nav > button,
-  .pl {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    height: 42px;
-    padding: 0 12px;
-    border-radius: 12px;
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 550;
-    text-align: left;
-    transition:
-      background var(--t-fast),
-      color var(--t-fast);
-  }
-  nav > button:hover,
-  .pl:hover {
-    color: var(--text);
-    background: var(--hover);
-  }
-  nav > button.on,
-  .pl.on {
-    color: var(--text);
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-  .lists {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-height: 0;
-    margin-top: 18px;
-    overflow-y: auto;
-  }
-  .lh {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 6px 6px 12px;
-    font-size: 12px;
-    font-weight: 600;
+  .cnt {
+    flex: none !important;
+    font-style: normal;
+    font-size: 11.5px;
     color: var(--faint);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .lh button {
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-    color: var(--muted);
-  }
-  .lh button:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .pl {
-    height: 38px;
-    font-weight: 500;
-  }
-  .pl span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .empty {
-    margin: 4px 12px;
+    margin: 6px 11px;
     font-size: 12.5px;
     color: var(--faint);
     line-height: 1.5;
@@ -450,61 +374,15 @@
   main {
     min-height: 0;
     overflow-y: auto;
-    padding: 0 32px 40px;
+    padding: 10px 32px 40px;
   }
-  .top {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 18px 0 14px;
-    background: linear-gradient(var(--bg) 70%, transparent);
-  }
-  .back {
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    color: var(--muted);
-  }
-  .back:hover {
-    color: var(--text);
-  }
-  .mu-search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: min(480px, 100%);
-    height: 44px;
-    padding: 0 12px 0 16px;
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    color: var(--faint);
-    transition: box-shadow var(--t);
-  }
-  .mu-search:focus-within {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
-  }
-  .mu-search input {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    outline: none;
-    background: none;
-    color: var(--text);
-    font: 14.5px var(--font);
-  }
-  .mu-search > button {
+  .clr {
     display: grid;
     color: var(--muted);
   }
   .sugg {
     position: absolute;
+    z-index: 40;
     left: 0;
     right: 0;
     top: calc(100% + 6px);
@@ -970,12 +848,9 @@
     color: var(--faint);
     font-style: normal;
   }
-  .bar {
-    grid-column: 1 / -1;
-  }
   .full {
     position: absolute;
-    inset: 0 0 84px;
+    inset: 0;
     z-index: 20;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

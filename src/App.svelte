@@ -167,19 +167,22 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* Coming back: fades in quickly (the Shard on top fades out slowly, so nothing shows between them). */
+    /* Coming back: rises into place once the Shard on top has faded (the same fade-through as the other Shards). */
     transition:
-      opacity 560ms cubic-bezier(0.215, 0.61, 0.355, 1),
+      opacity 380ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms,
+      transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1) 160ms,
       visibility 0s;
   }
-  /* Another Shard is showing: the browser fades out under it but keeps running. */
+  /* Another Shard is showing: the browser sinks back and fades, but keeps running. */
   .window.away {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+    transform: scale(0.982);
     transition:
-      opacity 560ms cubic-bezier(0.55, 0.055, 0.675, 0.19),
-      visibility 0s 560ms;
+      opacity 200ms cubic-bezier(0.4, 0, 1, 1),
+      transform 240ms cubic-bezier(0.4, 0, 1, 1),
+      visibility 0s 240ms;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */
   .window > :global(.toolbar),

@@ -7,7 +7,8 @@
   import { toast } from '../../lib/state.svelte.js';
   import Message from './Message.svelte';
   import Avatar from '../profile/Avatar.svelte';
-  import { Plus, SendHorizontal, X } from '@lucide/svelte';
+  import { Plus, SendHorizontal, X, Smile } from '@lucide/svelte';
+  import Picker from './Picker.svelte';
 
   let { channel, placeholder = 'Message', canModerate = false, readOnly = false, intro = null, onuser } = $props();
 
@@ -106,6 +107,27 @@
     input.style.height = Math.min(input.scrollHeight, 220) + 'px';
   }
 
+  // The emoji, GIF and sticker picker: emoji go in where the caret is; GIFs and stickers are sent on their own.
+  let picking = $state(false);
+  function insert(t) {
+    const a = input?.selectionStart ?? text.length;
+    const b = input?.selectionEnd ?? text.length;
+    text = text.slice(0, a) + t + text.slice(b);
+    tick().then(() => {
+      input?.focus();
+      input?.setSelectionRange(a + t.length, a + t.length);
+      grow();
+    });
+  }
+  async function sendNow(body) {
+    try {
+      stick = true;
+      await send(channel, body, { reply: reply?.id });
+      reply = null;
+    } catch (e) {
+      toast(e.message, { icon: 'alert' });
+    }
+  }
   async function submit() {
     if (sending || (!text.trim() && !files.length)) return;
     if (files.some((f) => !f.id)) return toast('Wait for images to finish uploading');
@@ -239,8 +261,10 @@
           onkeydown={onKey}
           onpaste={(e) => e.clipboardData?.files?.length && (e.preventDefault(), addFiles(e.clipboardData.files))}
         ></textarea>
+        <button class="ib pickb" class:on={picking} onclick={() => (picking = !picking)} aria-label="Emoji, GIFs and stickers"><Smile size={18} /></button>
         <button class="sendb" class:on={text.trim() || files.length} onclick={submit} aria-label="Send"><SendHorizontal size={17} /></button>
       </div>
+      {#if picking}<Picker oninsert={insert} onsend={sendNow} onclose={() => (picking = false)} />{/if}
       {#if mention && candidates.length}
         <div class="mentions" transition:fly={{ y: 6, duration: 160 }}>
           {#each candidates as u, i (u.id)}
@@ -479,6 +503,10 @@
   }
   .ib:active {
     transform: scale(0.9);
+  }
+  .ib.on {
+    color: var(--text);
+    background: var(--hover);
   }
   .sendb {
     display: grid;

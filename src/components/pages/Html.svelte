@@ -10,7 +10,8 @@
   import Editor from '../ui/Editor.svelte';
   import CodeAssist from '../ui/CodeAssist.svelte';
   import { Sparkles, Wand2, Bug, Palette, BookOpen } from '@lucide/svelte';
-  import { Plus, Trash2, Pencil, RotateCw, ExternalLink, Download, Columns2, Rows2, Maximize2, Minimize2, Terminal as TermIcon, X, PanelLeftClose, PanelLeft, ChevronDown } from '@lucide/svelte';
+  import AppShell from '../ui/AppShell.svelte';
+  import { Plus, Trash2, Pencil, RotateCw, ExternalLink, Download, Columns2, Rows2, Maximize2, Minimize2, Terminal as TermIcon, X, ChevronDown, PanelsTopLeft, FileCode } from '@lucide/svelte';
 
   // Plain starters: a dark page and readable text, nothing more.
   const BASE_CSS = `body {
@@ -122,7 +123,6 @@ requestAnimationFrame(frame);
   let layout = $state(localStorage.getItem('shroud:html-layout') || 'side');
   let full = $state(false);
   let auto = $state(true);
-  let side = $state(false);
   let consoleOpen = $state(false);
   let logs = $state([]);
 
@@ -241,56 +241,47 @@ requestAnimationFrame(frame);
 
 <svelte:window onpointerdown={(e) => picking && !e.target.closest?.('.pick, .addb') && (picking = false)} onkeydown={(e) => e.key === 'Escape' && full && (full = false)} />
 
-<div class="hp">
-  {#if side}
-    <aside class="projects" transition:fly={{ x: -20, duration: 260, easing: cubicOut }}>
-      <div class="ph">
-        <span>Projects</span>
-        <span class="addw">
-          <button class="icon-btn addb" use:tip={'New project'} onclick={() => (picking = !picking)}><Plus size={16} /></button>
-          {#if picking}
-            <div class="pick" transition:fly={{ y: -4, duration: 160 }}>
-              {#each Object.entries(TEMPLATES) as [k, t] (k)}<button onclick={() => add(k)}>{t.name}</button>{/each}
-            </div>
+<AppShell id="html" title={p?.name ?? 'HTML'} icon={PanelsTopLeft}>
+  {#snippet side()}
+    <span class="addw">
+      <button class="s-new addb" onclick={() => (picking = !picking)}><Plus size={16} /> New project</button>
+      {#if picking}
+        <div class="pick" transition:fly={{ y: -4, duration: 160 }}>
+          {#each Object.entries(TEMPLATES) as [k, t] (k)}<button onclick={() => add(k)}>{t.name}</button>{/each}
+        </div>
+      {/if}
+    </span>
+    <div class="s-div"></div>
+    <div class="s-scroll">
+      {#each projects as x (x.id)}
+        <div class="s-item" class:on={x.id === p?.id} animate:flip={{ duration: 220 }} transition:slide={{ duration: 180 }}>
+          {#if renaming?.id === x.id}
+            <!-- svelte-ignore a11y_autofocus -->
+            <input class="ren" bind:value={renaming.name} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
+          {:else}
+            <button class="s-text pn" onclick={() => (doc.data.current = x.id)} ondblclick={() => (renaming = { id: x.id, name: x.name })}><FileCode size={15} strokeWidth={1.7} /><span>{x.name}</span></button>
+            <span class="s-acts">
+              <button use:tip={'Rename'} onclick={() => (renaming = { id: x.id, name: x.name })}><Pencil size={12} /></button>
+              <button use:tip={'Delete'} onclick={() => remove(x)}><Trash2 size={12} /></button>
+            </span>
           {/if}
-        </span>
-        <button class="icon-btn" use:tip={'Hide projects'} onclick={() => (side = false)}><PanelLeftClose size={15} /></button>
-      </div>
-      <div class="pl">
-        {#each projects as x (x.id)}
-          <div class="pr" class:on={x.id === p?.id} animate:flip={{ duration: 220 }} transition:slide={{ duration: 180 }}>
-            {#if renaming?.id === x.id}
-              <!-- svelte-ignore a11y_autofocus -->
-              <input class="ren" bind:value={renaming.name} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
-            {:else}
-              <button class="pn" onclick={() => (doc.data.current = x.id)} ondblclick={() => (renaming = { id: x.id, name: x.name })}>{x.name}</button>
-              <span class="pa">
-                <button use:tip={'Rename'} onclick={() => (renaming = { id: x.id, name: x.name })}><Pencil size={12} /></button>
-                <button use:tip={'Delete'} onclick={() => remove(x)}><Trash2 size={12} /></button>
-              </span>
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </aside>
-  {/if}
-
+        </div>
+      {/each}
+    </div>
+  {/snippet}
+  {#snippet trail()}
+    <label class="auto"><input type="checkbox" bind:checked={auto} /> Live</label>
+    <button class="icon-btn" use:tip={'Run again'} onclick={rerun}><RotateCw size={15} /></button>
+    <span class="sep"></span>
+    <button class="icon-btn" class:on={layout === 'side'} use:tip={'Side by side'} onclick={() => (layout = 'side')}><Columns2 size={15} /></button>
+    <button class="icon-btn" class:on={layout === 'stack'} use:tip={'Stacked'} onclick={() => (layout = 'stack')}><Rows2 size={15} /></button>
+    <span class="sep"></span>
+    <button class="icon-btn" use:tip={'Open in a new window'} onclick={openWindow}><ExternalLink size={15} /></button>
+    <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
+    <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
+  {/snippet}
+<div class="hp">
   <section class="work">
-    <header class="bar">
-      {#if !side}<button class="icon-btn" use:tip={'Projects'} onclick={() => (side = true)}><PanelLeft size={15} /></button>{/if}
-      <span class="pname">{p?.name}</span>
-      <span class="grow"></span>
-      <label class="auto"><input type="checkbox" bind:checked={auto} /> Live</label>
-      <button class="icon-btn" use:tip={'Run again'} onclick={rerun}><RotateCw size={15} /></button>
-      <span class="sep"></span>
-      <button class="icon-btn" class:on={layout === 'side'} use:tip={'Side by side'} onclick={() => (layout = 'side')}><Columns2 size={15} /></button>
-      <button class="icon-btn" class:on={layout === 'stack'} use:tip={'Stacked'} onclick={() => (layout = 'stack')}><Rows2 size={15} /></button>
-      <span class="sep"></span>
-      <button class="icon-btn" use:tip={'Open in a new window'} onclick={openWindow}><ExternalLink size={15} /></button>
-      <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
-      <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
-    </header>
-
     <div class="panes" class:stack={layout === 'stack'}>
       <div class="edpane">
         <div class="tabs">
@@ -337,42 +328,25 @@ requestAnimationFrame(frame);
     <CodeAssist bind:this={helper} system={SYSTEM} {context} {apply} actions={ACTIONS} placeholder="Describe a page, or a change to this one" onclose={() => (assist = false)} />
   {/if}
 </div>
+</AppShell>
 
 <style>
   .hp {
     position: absolute;
     inset: 0;
     display: flex;
-    background: var(--bg);
-  }
-  .projects {
-    width: 210px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    background: var(--chrome-solid);
-    border-right: 1px solid var(--line);
-  }
-  .ph {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: 48px;
-    padding: 0 8px 0 14px;
-    font-weight: 650;
-  }
-  .ph > span:first-child {
-    flex: 1;
   }
   .addw {
     position: relative;
+    display: flex;
+    flex-direction: column;
   }
   .pick {
     position: absolute;
-    top: 34px;
+    top: 40px;
+    left: 0;
     right: 0;
     z-index: 20;
-    width: 170px;
     padding: 5px;
     border-radius: 12px;
     background: var(--surface);
@@ -380,7 +354,7 @@ requestAnimationFrame(frame);
     box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.5);
   }
   .pick button {
-    display: block;
+    display: flex;
     width: 100%;
     padding: 7px 9px;
     border-radius: 8px;
@@ -389,55 +363,17 @@ requestAnimationFrame(frame);
   .pick button:hover {
     background: var(--hover);
   }
-  .pl {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0 8px 8px;
-  }
-  .pr {
-    position: relative;
+  .pn {
     display: flex;
     align-items: center;
-    border-radius: 9px;
-  }
-  .pr:hover {
-    background: var(--hover);
-  }
-  .pr.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-  }
-  .pn {
-    flex: 1;
-    min-width: 0;
-    height: 32px;
-    padding: 0 10px;
+    gap: 10px;
+    height: 36px;
+    color: inherit;
     text-align: left;
-    color: var(--muted);
+  }
+  .pn span {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pr.on .pn {
-    color: var(--text);
-  }
-  .pa {
-    position: absolute;
-    right: 4px;
-    display: flex;
-    gap: 1px;
-    opacity: 0;
-  }
-  .pr:hover .pa {
-    opacity: 1;
-  }
-  .pa button {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: var(--surface2);
-    color: var(--muted);
   }
   .ren {
     flex: 1;

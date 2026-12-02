@@ -6,7 +6,7 @@
   import { ui } from '../../lib/state.svelte.js';
   import { isAdmin, logout, account } from '../../lib/account.svelte.js';
   import Avatar from '../profile/Avatar.svelte';
-  import SideNav from '../pages/SideNav.svelte';
+  import AppShell from '../ui/AppShell.svelte';
   import Account from '../pages/Account.svelte';
   import Admin from '../pages/Admin.svelte';
   import Appearance from '../settings/Appearance.svelte';
@@ -19,7 +19,7 @@
   import Data from '../settings/Data.svelte';
   import Shortcuts from '../settings/Shortcuts.svelte';
   import About from '../settings/About.svelte';
-  import { Palette, UserRound, Link2, MonitorSmartphone, RefreshCw, Paintbrush, Image, PanelTop, Rows3, Cpu, Sparkles, Ghost, Database, Keyboard, Info, Gauge, KeyRound, Users, ScrollText, SlidersHorizontal, LogOut, Search, X } from '@lucide/svelte';
+  import { Palette, UserRound, Link2, MonitorSmartphone, RefreshCw, Paintbrush, Image, PanelTop, Rows3, Cpu, Sparkles, Ghost, Database, Keyboard, Info, Gauge, KeyRound, Users, ScrollText, SlidersHorizontal, LogOut, Search, X, Settings2 } from '@lucide/svelte';
 
   // Searching looks through every Veil section at once (rows that don't match hide themselves).
   const filter = $state({ q: '' });
@@ -61,23 +61,35 @@
   const me = $derived(account.user);
 </script>
 
-<div class="set">
-  <aside class="nav">
+<AppShell id="settings" title={searching ? 'Search' : (meta?.[0] ?? 'Settings')} icon={Settings2}>
+  {#snippet side()}
     {#if me}
-      <button class="me" class:on={section === 'profile'} onclick={() => (section = 'profile')}>
-        <Avatar user={me} size={40} status />
+      <button class="s-item me" class:on={section === 'profile'} onclick={() => (section = 'profile')}>
+        <Avatar user={me} size={30} status ring="var(--chrome-solid)" />
         <span class="mt"><b>{me.display}</b><em>@{me.username}</em></span>
       </button>
     {/if}
-    <label class="srch">
-      <Search size={14} strokeWidth={1.8} />
+    <div class="s-scroll">
+      {#each items as it (it.id)}
+        {#if it.heading}
+          <div class="s-label">{it.heading}</div>
+        {:else}
+          <button class="s-item" class:on={!searching && section === it.id} onclick={() => ((section = it.id), (filter.q = ''))}><it.icon size={16} strokeWidth={1.8} /><span>{it.label}</span></button>
+        {/if}
+      {/each}
+    </div>
+    <div class="s-foot">
+      <div class="s-div"></div>
+      <button class="s-item" onclick={logout}><LogOut size={16} /><span>Sign out</span></button>
+    </div>
+  {/snippet}
+  {#snippet center()}
+    <label class="s-search">
+      <Search size={15} strokeWidth={1.8} />
       <input bind:value={filter.q} placeholder="Search settings" spellcheck="false" />
-      {#if searching}<button onclick={() => (filter.q = '')} aria-label="Clear"><X size={13} /></button>{/if}
+      {#if searching}<button class="clr" onclick={() => (filter.q = '')} aria-label="Clear"><X size={13} /></button>{/if}
     </label>
-    <SideNav {items} bind:value={section}>
-      <button class="out" onclick={logout}><LogOut size={15} /> Sign out</button>
-    </SideNav>
-  </aside>
+  {/snippet}
   <main class="body">
     {#key searching ? '?' : section}
       <div class="content" in:fly={{ y: 12, duration: 340, easing: cubicOut }}>
@@ -102,40 +114,13 @@
       </div>
     {/key}
   </main>
-</div>
+</AppShell>
 
 <style>
-  .set {
-    position: absolute;
-    inset: 0;
-    display: flex;
-  }
-  .nav {
-    width: 272px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    overflow-y: auto;
-    padding: 22px 14px 24px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .nav :global(.sn) {
-    width: 100%;
-    position: relative;
-  }
   .me {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px;
-    border-radius: 16px;
-    text-align: left;
-    transition: background var(--t);
-  }
-  .me:hover,
-  .me.on {
-    background: var(--hover);
+    min-height: 48px;
+    margin-bottom: 6px;
+    padding-left: 8px;
   }
   .mt {
     display: flex;
@@ -143,63 +128,24 @@
     min-width: 0;
   }
   .mt b {
-    font-size: 14.5px;
-    font-weight: 650;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 600;
   }
   .mt em {
     font-style: normal;
-    font-size: 12.5px;
-    color: var(--muted);
-  }
-  .srch {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 36px;
-    margin: 0 2px 4px;
-    padding: 0 10px 0 12px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
+    font-size: 12px;
     color: var(--faint);
-    transition: box-shadow var(--t);
   }
-  .srch:focus-within {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
-  }
-  .srch input {
-    flex: 1;
-    min-width: 0;
-    background: none;
-    border: 0;
-    outline: none;
-    color: var(--text);
-  }
-  .srch button {
+  .clr {
     display: grid;
-    place-items: center;
     color: var(--muted);
-  }
-  .out {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 10px;
-    color: var(--muted);
-  }
-  .out:hover {
-    background: var(--hover);
-    color: var(--text);
   }
   .body {
-    position: relative;
-    flex: 1;
-    min-width: 0;
+    position: absolute;
+    inset: 0;
     overflow-y: auto;
   }
   .content {

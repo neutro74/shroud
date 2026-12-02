@@ -50,7 +50,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={(e) => ui.space === 'apps' && onKey(e)} />
 
 <!-- Discord, once opened, stays loaded under everything and shows through its (see-through) app screen. -->
 {#if discord.opened}
@@ -93,7 +93,7 @@
         {#if !q}<h2>All apps</h2>{/if}
         <div class="grid">
           {#each shown as [id, a], i (id)}
-            <button class="tile" style:--i={i} onclick={(e) => launch(id, e)} use:tip={{ label: a.desc, delay: 700 }}>
+            <button class="tile" style:--i={i} onclick={(e) => launch(id, e)}>
               <span class="icon"><a.icon size={30} strokeWidth={1.5} />{#if id === 'discord' && discord.unread}<i class="badge" in:fade>{discord.unread > 99 ? '99+' : discord.unread}</i>{/if}</span>
               <b>{a.title}</b>
             </button>

@@ -3,10 +3,11 @@
   // and actions on hover.
   import { fly, scale } from 'svelte/transition';
   import { markdown } from '../../lib/markdown.js';
+  import { emoticons, jumbo, stickerOf, gifOf, stickerUrl, stickerChar } from '../../lib/emoji.svelte.js';
   import { mediaUrl, account } from '../../lib/account.svelte.js';
   import { userOf, react, editMessage, deleteMessage, pinMessage } from '../../lib/chat.svelte.js';
   import { newTab } from '../../lib/tabs.svelte.js';
-  import { openVideo, thumb } from '../../lib/youtube.svelte.js';
+  import { openVideo, thumb, pic, ytimg } from '../../lib/youtube.svelte.js';
   import { go as goShard } from '../../lib/shards.js';
   import { tip } from '../../lib/tooltip.js';
   import Avatar from '../profile/Avatar.svelte';
@@ -34,8 +35,11 @@
     return `${label} at ${time(t)}`;
   };
   // Markdown, then @mentions picked out.
+  const stk = $derived(stickerOf(m.body));
+  const gif = $derived(stk ? null : gifOf(m.body));
+  const big = $derived(!stk && !gif && jumbo(m.body));
   const html = $derived(
-    markdown(m.body).replace(/(^|[\s>(])@([a-z0-9_.]{2,32})\b/gi, (all, pre, name) => `${pre}<span class="mention${name.toLowerCase() === account.user?.username ? ' me' : ''}">@${name}</span>`),
+    emoticons(markdown(m.body)).replace(/(^|[\s>(])@([a-z0-9_.]{2,32})\b/gi, (all, pre, name) => `${pre}<span class="mention${name.toLowerCase() === account.user?.username ? ' me' : ''}">@${name}</span>`),
   );
   const replyAuthor = $derived(m.reply?.author ? userOf(m.reply.author) : null);
 
@@ -105,7 +109,13 @@
           <span class="eh">Enter to save · Esc to cancel</span>
         {:else if m.body}
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-          <div class="body md" onclick={clickLink}>{@html html}{#if m.edited}<span class="ed" use:tip={day(m.edited)}>(edited)</span>{/if}</div>
+          {#if stk}
+            <img class="stk" use:ytimg src={stickerUrl(stk)} alt={stickerChar(stk)} />
+          {:else if gif}
+            <img class="gif" use:ytimg src={pic(gif)} alt="GIF" />
+          {:else}
+            <div class="body md" class:big onclick={clickLink}>{@html html}{#if m.edited}<span class="ed" use:tip={day(m.edited)}>(edited)</span>{/if}</div>
+          {/if}
         {/if}
         {#each videos as id (id)}
           <button class="ytc" onclick={() => watch(id)}>
@@ -157,6 +167,36 @@
 <svelte:window onpointerdown={(e) => picking && !e.target.closest?.('.tools') && (picking = false)} />
 
 <style>
+
+  .body :global(img.emo) {
+    width: 22px;
+    height: 22px;
+    margin: -3px 1px;
+    vertical-align: middle;
+    object-fit: contain;
+  }
+  .body.big {
+    font-size: 40px;
+    line-height: 1.2;
+  }
+  .body.big :global(img.emo) {
+    width: 48px;
+    height: 48px;
+    margin: 2px;
+  }
+  .stk {
+    display: block;
+    width: 140px;
+    height: 140px;
+    margin: 4px 0;
+  }
+  .gif {
+    display: block;
+    max-width: min(320px, 100%);
+    max-height: 260px;
+    margin: 4px 0;
+    border-radius: 12px;
+  }
   .msg {
     position: relative;
     padding: 2px 18px 2px 14px;

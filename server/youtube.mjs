@@ -242,10 +242,11 @@ export async function serveDownload(id, q, req, res) {
 
 const PICS = join(DATA_DIR, 'ytimg');
 mkdirSync(PICS, { recursive: true });
-const PIC_HOSTS = /^https:\/\/(i\d?\.ytimg\.com|yt\d\.ggpht\.com|yt\d\.googleusercontent\.com|lh\d\.googleusercontent\.com)\//;
+// YouTube's pictures, and Chat's stickers (Google's animated emoji) and GIFs (Tenor or Klipy).
+const PIC_HOSTS = /^https:\/\/(i\d?\.ytimg\.com\/|yt\d\.ggpht\.com\/|yt\d\.googleusercontent\.com\/|lh\d\.googleusercontent\.com\/|fonts\.gstatic\.com\/s\/e\/notoemoji\/|media\d*\.tenor\.com\/|static\d*\.klipy\.com\/)/;
 // GET /wisp/yti/<video id>/<file> or /wisp/yti/u?<address>
 const picLoads = new Map();
-const kindOf = (b) => (b[0] === 0x89 ? 'image/png' : b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x47 ? 'image/gif' : 'image/jpeg');
+const kindOf = (b) => (b[0] === 0x89 ? 'image/png' : b.slice(8, 12).toString() === 'WEBP' ? 'image/webp' : b[0] === 0x47 ? 'image/gif' : b[0] === 0x3c ? 'image/svg+xml' : 'image/jpeg');
 // One fetch per picture however many people ask at once; a failure isn't kept, so the next try asks again.
 async function loadPic(url, file) {
   if (existsSync(file)) return true;

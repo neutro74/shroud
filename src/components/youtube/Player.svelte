@@ -1,4 +1,5 @@
 <script>
+  import { ui } from '../../lib/state.svelte.js';
   // The video player. YouTube keeps picture and sound apart above 360p, so a <video> plays the picture and an <audio>
   // the sound, kept together. Veil's own controls; keys like YouTube's (Space/K, J/L, arrows, F, M, 0-9).
   import { fade, scale } from 'svelte/transition';
@@ -187,7 +188,7 @@
   const VolIcon = $derived(muted || vol === 0 ? VolumeX : vol < 0.5 ? Volume1 : Volume2);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={(e) => ui.space === 'apps' && onKey(e)} />
 <svelte:document onfullscreenchange={() => (full = document.fullscreenElement === box)} />
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

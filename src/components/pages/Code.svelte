@@ -11,8 +11,9 @@
   import Editor from '../ui/Editor.svelte';
   import Terminal from '../ui/Terminal.svelte';
   import CodeAssist from '../ui/CodeAssist.svelte';
+  import AppShell from '../ui/AppShell.svelte';
   import { codeFrom } from '../../lib/aiquick.js';
-  import { Play, Square, Plus, Trash2, Pencil, FileCode2, Eraser, Download, PanelLeftClose, PanelLeft, Sparkles, BookOpen, Bug, MessageSquareCode, Gauge } from '@lucide/svelte';
+  import { Play, Square, Plus, Trash2, Pencil, FileCode2, Eraser, Download, Sparkles, SquareTerminal, BookOpen, Bug, MessageSquareCode, Gauge } from '@lucide/svelte';
 
   const LANGS = {
     python: { name: 'Python', ext: 'py', editor: 'python', start: 'name = input("What\'s your name? ")\nprint(f"Hello, {name}!")\n\n# numpy, pandas, matplotlib, scipy and sympy are installed.\nimport matplotlib.pyplot as plt\nplt.plot([1, 4, 2, 5, 3])\nplt.title("A plot")\nplt.show()\n' },
@@ -30,7 +31,6 @@
   let runId = $state(null);
   let status = $state('');
   let result = $state(null);
-  let side = $state(true);
   let split = $state(Number(localStorage.getItem('shroud:code-split')) || 0.58);
   let picking = $state(false);
   let renaming = $state(null);
@@ -164,62 +164,56 @@ It exited with code ${result.code}${result.compile ? ' (it did not compile)' : '
 
 <svelte:window onpointerdown={(e) => picking && !e.target.closest?.('.pick, .addb') && (picking = false)} />
 
-<div class="code">
-  {#if side}
-    <aside class="files" transition:fly={{ x: -20, duration: 260, easing: cubicOut }}>
-      <div class="fh">
-        <span>Files</span>
-        <span class="addw">
-          <button class="icon-btn addb" use:tip={'New file'} onclick={() => (picking = !picking)}><Plus size={16} /></button>
-          {#if picking}
-            <div class="pick" transition:fly={{ y: -4, duration: 160 }}>
-              {#each Object.entries(LANGS) as [k, l] (k)}
-                <button onclick={() => add(k)}>{l.name}<em>.{l.ext}</em></button>
-              {/each}
-            </div>
+<AppShell id="code" title={file?.name ?? 'Code'} icon={SquareTerminal}>
+  {#snippet side()}
+    <span class="addw">
+      <button class="s-new addb" onclick={() => (picking = !picking)}><Plus size={16} /> New file</button>
+      {#if picking}
+        <div class="pick" transition:fly={{ y: -4, duration: 160 }}>
+          {#each Object.entries(LANGS) as [k, l] (k)}
+            <button onclick={() => add(k)}>{l.name}<em>.{l.ext}</em></button>
+          {/each}
+        </div>
+      {/if}
+    </span>
+    <div class="s-div"></div>
+    <div class="s-scroll">
+      {#each files as f (f.id)}
+        <div class="s-item" class:on={f.id === file?.id} animate:flip={{ duration: 220 }} transition:slide={{ duration: 180 }}>
+          {#if renaming?.id === f.id}
+            <!-- svelte-ignore a11y_autofocus -->
+            <input class="ren" bind:value={renaming.name} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
+          {:else}
+            <button class="s-text fn" onclick={() => (doc.data.current = f.id)} ondblclick={() => (renaming = { id: f.id, name: f.name })}>
+              <FileCode2 size={15} strokeWidth={1.7} /><span>{f.name}</span>
+            </button>
+            <span class="s-acts">
+              <button use:tip={'Rename'} onclick={() => (renaming = { id: f.id, name: f.name })}><Pencil size={12} /></button>
+              <button use:tip={'Delete'} onclick={() => remove(f)}><Trash2 size={12} /></button>
+            </span>
           {/if}
-        </span>
-        <button class="icon-btn" use:tip={'Hide files'} onclick={() => (side = false)}><PanelLeftClose size={15} /></button>
-      </div>
-      <div class="fl">
-        {#each files as f (f.id)}
-          <div class="fr" class:on={f.id === file?.id} animate:flip={{ duration: 220 }} transition:slide={{ duration: 180 }}>
-            {#if renaming?.id === f.id}
-              <!-- svelte-ignore a11y_autofocus -->
-              <input class="ren" bind:value={renaming.name} autofocus onblur={finishRename} onkeydown={(e) => (e.key === 'Enter' ? finishRename() : e.key === 'Escape' && (renaming = null))} />
-            {:else}
-              <button class="fn" onclick={() => (doc.data.current = f.id)} ondblclick={() => (renaming = { id: f.id, name: f.name })}>
-                <FileCode2 size={13} strokeWidth={1.7} />{f.name}
-              </button>
-              <span class="fa">
-                <button use:tip={'Rename'} onclick={() => (renaming = { id: f.id, name: f.name })}><Pencil size={12} /></button>
-                <button use:tip={'Delete'} onclick={() => remove(f)}><Trash2 size={12} /></button>
-              </span>
-            {/if}
-          </div>
-        {/each}
-      </div>
-    </aside>
-  {/if}
-
-  <section class="main" bind:this={main}>
-    <header class="bar">
-      {#if !side}<button class="icon-btn" use:tip={'Show files'} onclick={() => (side = true)}><PanelLeft size={15} /></button>{/if}
-      <FileCode2 size={16} class="fi" />
-      <span class="name">{file?.name}</span>
+        </div>
+      {/each}
+    </div>
+  {/snippet}
+  {#snippet lead()}
+    {#if file}
       <select bind:value={file.lang} class="lang">
         {#each Object.entries(LANGS) as [k, l] (k)}<option value={k}>{l.name}</option>{/each}
       </select>
-      <span class="grow"></span>
-      <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
-      <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
-      <button class="runb" class:stop={runId} onclick={run} use:tip={{ label: runId ? 'Stop' : 'Run', keys: 'Ctrl+Enter' }}>
-        {#key !!runId}
-          <span in:fly={{ y: 6, duration: 180 }}>{#if runId}<Square size={13} fill="currentColor" /> Stop{:else}<Play size={14} fill="currentColor" /> Run{/if}</span>
-        {/key}
-      </button>
-    </header>
-
+    {/if}
+  {/snippet}
+  {#snippet trail()}
+    <button class="icon-btn" use:tip={'Download'} onclick={download}><Download size={15} /></button>
+    <button class="aib" class:on={assist} onclick={() => (assist = !assist)}><Sparkles size={14} /> Assist</button>
+    <button class="runb" class:stop={runId} onclick={run} use:tip={{ label: runId ? 'Stop' : 'Run', keys: 'Ctrl+Enter' }}>
+      {#key !!runId}
+        <span in:fly={{ y: 6, duration: 180 }}>{#if runId}<Square size={13} fill="currentColor" /> Stop{:else}<Play size={14} fill="currentColor" /> Run{/if}</span>
+      {/key}
+    </button>
+  {/snippet}
+<div class="code">
+  <section class="main" bind:this={main}>
     <div class="ed" style:flex-basis="{split * 100}%">
       {#if file}
         {#key file.id}
@@ -254,45 +248,29 @@ It exited with code ${result.code}${result.compile ? ' (it did not compile)' : '
     <CodeAssist bind:this={helper} system={SYSTEM} {context} {apply} actions={ACTIONS} onclose={() => (assist = false)} />
   {/if}
 </div>
+</AppShell>
 
 <style>
   .code {
     position: absolute;
     inset: 0;
     display: flex;
-    background: var(--bg);
   }
   :global(body.resizing-v) {
     cursor: row-resize;
     user-select: none;
   }
-  .files {
-    width: 220px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .fh {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    height: 48px;
-    padding: 0 8px 0 14px;
-    font-weight: 650;
-  }
-  .fh > span:first-child {
-    flex: 1;
-  }
   .addw {
     position: relative;
+    display: flex;
+    flex-direction: column;
   }
   .pick {
     position: absolute;
-    top: 34px;
+    top: 40px;
+    left: 0;
     right: 0;
     z-index: 20;
-    width: 160px;
     padding: 5px;
     border-radius: 12px;
     background: var(--surface);
@@ -318,67 +296,19 @@ It exited with code ${result.code}${result.compile ? ' (it did not compile)' : '
     font-size: 11.5px;
     color: var(--faint);
   }
-  .fn :global(svg) {
-    flex: none;
-    color: var(--faint);
-  }
-  .fl {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0 8px 8px;
-  }
-  .fr {
-    position: relative;
-    display: flex;
-    align-items: center;
-    border-radius: 9px;
-  }
-  .fr:hover {
-    background: var(--hover);
-  }
-  .fr.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-  }
   .fn {
-    flex: 1;
-    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 9px;
-    height: 32px;
-    padding: 0 9px;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--muted);
+    gap: 10px;
+    height: 36px;
+    color: inherit;
     text-align: left;
+  }
+  .fn span {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .fr.on .fn {
-    color: var(--text);
-  }
-  .fa {
-    position: absolute;
-    right: 4px;
-    display: flex;
-    gap: 1px;
-    opacity: 0;
-  }
-  .fr:hover .fa {
-    opacity: 1;
-  }
-  .fa button {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    background: var(--surface2);
-    color: var(--muted);
-  }
-  .fa button:hover {
-    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12.5px;
   }
   .ren {
     flex: 1;

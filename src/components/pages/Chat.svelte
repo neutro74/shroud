@@ -4,11 +4,11 @@
   import { fly, fade, slide, scale } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { cubicOut } from 'svelte/easing';
-  import { chat, channelOf, dmPeer, userOf, go, ensureView, openDm, addChannel, updateChannel, deleteChannel, setModerator, loadState, startLive, setChatVisible } from '../../lib/chat.svelte.js';
+  import { chat, channelOf, dmPeer, userOf, go, ensureView, openDm, addChannel, updateChannel, deleteChannel, setModerator, loadState, startLive, setChatVisible, markRead } from '../../lib/chat.svelte.js';
   import { voice, leaveVoice, setMuted, setDeaf, joinVoice } from '../../lib/voice.svelte.js';
   import { account, api } from '../../lib/account.svelte.js';
   import { openSettings } from '../../lib/shards.js';
-  import { toast } from '../../lib/state.svelte.js';
+  import { toast, ui } from '../../lib/state.svelte.js';
   import { tip } from '../../lib/tooltip.js';
   import Messages from '../chat/Messages.svelte';
   import Forum from '../chat/Forum.svelte';
@@ -20,14 +20,21 @@
   import Avatar from '../profile/Avatar.svelte';
   import Name from '../profile/Name.svelte';
   import Modal from '../ui/Modal.svelte';
+  import AppShell from '../ui/AppShell.svelte';
   import { Hash, Megaphone, MessagesSquare, Volume2, Plus, ChevronDown, Users, Pin, Settings2, Mic, MicOff, Headphones, HeadphoneOff, PhoneOff, Settings, Search, AtSign, Wifi, Signal, Trash2, X } from '@lucide/svelte';
 
   const ICON = { text: Hash, announce: Megaphone, forum: MessagesSquare, voice: Volume2 };
 
   $effect(() => {
     startLive();
-    setChatVisible(true);
     return () => setChatVisible(false);
+  });
+  // Chat stays loaded behind other Shards: it only counts as being read while it's the Shard on screen.
+  $effect(() => {
+    const here = ui.space === 'chat';
+    setChatVisible(here);
+    const at = chat.view.post ?? chat.view.channel;
+    if (here && at) markRead(at);
   });
   $effect(() => {
     if (chat.ready) ensureView();
@@ -106,63 +113,47 @@
     pins = null;
   });
 
+  const heading = $derived(chat.view.channel === '@friends' ? 'Friends' : !current ? 'Chat' : current.kind === 'dm' ? (dmPeer(current)?.display ?? 'Direct message') : current.kind === 'voice' ? current.name : '#' + current.name);
   const unreadDms = $derived(chat.dms.filter((d) => chat.unread[d.id]).length);
   const voiceChannel = $derived(voice.channel ? channelOf(voice.channel) : null);
   const myStatus = $derived(account.user?.profile?.status === 'invisible' ? 'offline' : account.user?.profile?.status || 'online');
 </script>
 
-<div class="chat">
-  <aside class="side">
-    <header class="sh">
-      <span class="ttl">Chat</span>
-      <span class="link" use:tip={chat.link === 'ws' ? 'Live over WebSocket' : chat.link === 'poll' ? 'Live over HTTPS' : 'Connecting…'}>
-        {#if chat.link === 'ws'}<Wifi size={13} />{:else if chat.link === 'poll'}<Signal size={13} />{:else}<span class="spin"></span>{/if}
-      </span>
-      {#if chat.canManage}
-        <button class="icon-btn" use:tip={'Add channel'} onclick={() => newChannel()}><Plus size={16} /></button>
-      {/if}
-    </header>
-
-    <div class="list" class:ready={chat.ready}>
-      <button class="dm fr" class:on={chat.view.channel === '@friends'} onclick={() => go('@friends')}>
-        <span class="fri"><Users size={17} strokeWidth={1.8} /></span>
-        <span class="cn">Friends</span>
-        {#if friends.incoming.length}<span class="count" in:scale>{friends.incoming.length}</span>{/if}
-      </button>
+<AppShell id="chat" title={heading} icon={MessagesSquare}>
+  {#snippet side()}
+    <button class="s-item" class:on={chat.view.channel === '@friends'} onclick={() => go('@friends')}>
+      <Users size={16} strokeWidth={1.8} /><span>Friends</span>
+      {#if friends.incoming.length}<em class="s-badge" in:scale>{friends.incoming.length}</em>{/if}
+    </button>
+    <div class="s-scroll" class:ready={chat.ready}>
       {#each categories as g (g.name)}
         {#if g.name}
-          <button class="cat" onclick={() => toggleCat(g.name)}>
-            <ChevronDown size={12} class={closed.includes(g.name) ? 'chev shut' : 'chev'} />
-            <span>{g.name}</span>
-            {#if chat.canManage}<span class="add" role="button" tabindex="-1" onclick={(e) => (e.stopPropagation(), newChannel(g.name))} onkeydown={() => {}}><Plus size={13} /></span>{/if}
-          </button>
+          <div class="s-label cat">
+            <button class="ct" onclick={() => toggleCat(g.name)}><ChevronDown size={12} class={closed.includes(g.name) ? 'chev shut' : 'chev'} /><span>{g.name}</span></button>
+            {#if chat.canManage}<button class="add" onclick={() => newChannel(g.name)} use:tip={'Add channel'}><Plus size={13} /></button>{/if}
+          </div>
         {/if}
         {#if !closed.includes(g.name)}
-          <div transition:slide={{ duration: 200 }}>
+          <div class="grp" transition:slide={{ duration: 200 }}>
             {#each g.items as c (c.id)}
               {@const I = ICON[c.kind] ?? Hash}
               {@const u = chat.unread[c.id]}
-              <button
-                class="ch"
-                class:on={chat.view.channel === c.id}
-                class:unread={u}
-                onclick={() => (c.kind === 'voice' && voice.channel !== c.id && !voice.joining ? (go(c.id), joinVoice(c.id, null, account.user.id)) : go(c.id))}
-              >
-                <I size={16} strokeWidth={1.9} class="ci" />
-                <span class="cn">{c.name}</span>
-                {#if u?.mention}<span class="badge" in:scale>@</span>{:else if u && c.kind === 'forum'}<span class="dotu"></span>{/if}
+              <div class="s-item" class:on={chat.view.channel === c.id} class:unread={u}>
+                <button class="s-text cb" onclick={() => (c.kind === 'voice' && voice.channel !== c.id && !voice.joining ? (go(c.id), joinVoice(c.id, null, account.user.id)) : go(c.id))}>
+                  <I size={16} strokeWidth={1.8} /><span>{c.name}</span>
+                </button>
+                {#if u?.mention}<em class="s-badge" in:scale>@</em>{:else if u}<i class="dotu"></i>{/if}
                 {#if chat.canManage}
-                  <span class="gear" role="button" tabindex="-1" onclick={(e) => (e.stopPropagation(), (editing = { ...c }))} onkeydown={() => {}} use:tip={'Edit channel'}><Settings2 size={13} /></span>
+                  <span class="s-acts"><button onclick={() => (editing = { ...c })} use:tip={'Edit channel'}><Settings2 size={13} /></button></span>
                 {/if}
-              </button>
+              </div>
               {#if c.kind === 'voice' && chat.voice[c.id]?.length}
                 <div class="vus" transition:slide={{ duration: 200 }}>
                   {#each chat.voice[c.id] as p (p.id)}
                     {@const pu = userOf(p.id)}
                     <button class="vu" class:talk={voice.speaking[p.id]} onclick={(e) => onuser(pu, e)} in:fly={{ x: -6, duration: 200 }}>
-                      <Avatar user={pu} size={22} decoration={false} />
+                      <Avatar user={pu} size={20} decoration={false} />
                       <span>{pu?.display ?? '…'}</span>
-                      {#if voice.speaking[p.id]}<i class="eq" transition:fade={{ duration: 150 }}><b></b><b></b><b></b></i>{/if}
                       {#if p.muted}<MicOff size={12} class="vm" />{/if}
                       {#if p.deaf}<HeadphoneOff size={12} class="vm" />{/if}
                     </button>
@@ -174,20 +165,19 @@
         {/if}
       {/each}
 
-      <button class="cat dmh" onclick={() => toggleCat('__dm')}>
-        <ChevronDown size={12} class={closed.includes('__dm') ? 'chev shut' : 'chev'} />
-        <span>Direct messages</span>
-        {#if unreadDms}<span class="count">{unreadDms}</span>{/if}
-        <span class="add" role="button" tabindex="-1" onclick={(e) => (e.stopPropagation(), (finding = true))} onkeydown={() => {}} use:tip={'New message'}><Plus size={13} /></span>
-      </button>
+      <div class="s-label cat">
+        <button class="ct" onclick={() => toggleCat('__dm')}><ChevronDown size={12} class={closed.includes('__dm') ? 'chev shut' : 'chev'} /><span>Direct messages</span></button>
+        {#if unreadDms}<em class="s-badge">{unreadDms}</em>{/if}
+        <button class="add" onclick={() => (finding = true)} use:tip={'New message'}><Plus size={13} /></button>
+      </div>
       {#if !closed.includes('__dm')}
-        <div transition:slide={{ duration: 200 }}>
+        <div class="grp" transition:slide={{ duration: 200 }}>
           {#each chat.dms as d (d.id)}
             {@const p = dmPeer(d)}
-            <button class="dm" class:on={chat.view.channel === d.id} class:unread={chat.unread[d.id]} onclick={() => go(d.id)} animate:flip={{ duration: 260 }}>
-              <Avatar user={p} size={28} status decoration={false} ring="var(--chrome-solid)" />
-              <span class="cn">{p?.display ?? 'Someone'}</span>
-              {#if chat.unread[d.id]}<span class="count" in:scale>{chat.unread[d.id].n}</span>{/if}
+            <button class="s-item dm" class:on={chat.view.channel === d.id} class:unread={chat.unread[d.id]} onclick={() => go(d.id)} animate:flip={{ duration: 260 }}>
+              <Avatar user={p} size={24} status decoration={false} ring="var(--chrome-solid)" />
+              <span>{p?.display ?? 'Someone'}</span>
+              {#if chat.unread[d.id]}<em class="s-badge" in:scale>{chat.unread[d.id].n}</em>{/if}
             </button>
           {:else}
             <p class="none">No conversations yet.</p>
@@ -196,73 +186,69 @@
       {/if}
     </div>
 
-    {#if voiceChannel}
-      <div class="vc" transition:slide={{ duration: 240 }}>
-        <div class="vct">
-          <span class="live"><i></i>Voice connected</span>
-          <button class="vcn" onclick={() => go(voiceChannel.id)}>{voiceChannel.name}</button>
+    <div class="s-foot">
+      {#if voiceChannel}
+        <div class="vc" transition:slide={{ duration: 240 }}>
+          <div class="vct">
+            <span class="live">Voice connected</span>
+            <button class="vcn" onclick={() => go(voiceChannel.id)}>{voiceChannel.name}</button>
+          </div>
+          <button class="icon-btn leave" use:tip={'Disconnect'} onclick={() => leaveVoice()}><PhoneOff size={15} /></button>
         </div>
-        <button class="icon-btn leave" use:tip={'Disconnect'} onclick={() => leaveVoice()}><PhoneOff size={16} /></button>
+      {/if}
+      <div class="s-div"></div>
+      <div class="me">
+        <button class="mea" onclick={(e) => onuser(account.user, e)}>
+          <Avatar user={{ ...account.user, status: myStatus }} size={30} status ring="var(--chrome-solid)" decoration={false} />
+          <span class="men">
+            <Name user={account.user} size={13} />
+            <span>{account.user.profile?.customStatus || '@' + account.user.username}</span>
+          </span>
+        </button>
+        <button class="icon-btn" class:bad={voice.muted} use:tip={voice.muted ? 'Unmute' : 'Mute'} onclick={() => setMuted(!voice.muted)}>
+          {#if voice.muted}<MicOff size={15} />{:else}<Mic size={15} />{/if}
+        </button>
+        <button class="icon-btn" class:bad={voice.deaf} use:tip={voice.deaf ? 'Undeafen' : 'Deafen'} onclick={() => setDeaf(!voice.deaf)}>
+          {#if voice.deaf}<HeadphoneOff size={15} />{:else}<Headphones size={15} />{/if}
+        </button>
+      </div>
+    </div>
+  {/snippet}
+  {#snippet lead()}
+    {#if current?.kind !== 'dm' && current?.topic}<span class="topic">{current.topic}</span>{/if}
+  {/snippet}
+  {#snippet trail()}
+    <span class="link" use:tip={chat.link === 'ws' ? 'Live over WebSocket' : chat.link === 'poll' ? 'Live over HTTPS' : 'Connecting…'}>
+      {#if chat.link === 'ws'}<Wifi size={14} />{:else if chat.link === 'poll'}<Signal size={14} />{:else}<span class="spin"></span>{/if}
+    </span>
+    {#if current && current.kind !== 'voice' && current.kind !== 'forum'}
+      <div class="pinwrap">
+        <button class="icon-btn" class:on={pins} use:tip={'Pinned messages'} onclick={showPins}><Pin size={16} /></button>
+        {#if pins}
+          <div class="pins" transition:scale={{ start: 0.96, duration: 200 }}>
+            <h4>Pinned messages</h4>
+            {#each pins as m (m.id)}
+              <div class="pm">
+                <Avatar user={userOf(m.author)} size={22} decoration={false} />
+                <div><b>{userOf(m.author)?.display}</b><p>{m.body}</p></div>
+              </div>
+            {:else}
+              <p class="none">Nothing pinned here yet.</p>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
-
-    <div class="me">
-      <button class="mea" onclick={(e) => onuser(account.user, e)}>
-        <Avatar user={{ ...account.user, status: myStatus }} size={32} status ring="var(--chrome-solid)" decoration={false} />
-        <span class="men">
-          <Name user={account.user} size={13} />
-          <span>{account.user.profile?.customStatus || '@' + account.user.username}</span>
-        </span>
-      </button>
-      <button class="icon-btn" class:bad={voice.muted} use:tip={voice.muted ? 'Unmute' : 'Mute'} onclick={() => setMuted(!voice.muted)}>
-        {#if voice.muted}<MicOff size={16} />{:else}<Mic size={16} />{/if}
-      </button>
-      <button class="icon-btn" class:bad={voice.deaf} use:tip={voice.deaf ? 'Undeafen' : 'Deafen'} onclick={() => setDeaf(!voice.deaf)}>
-        {#if voice.deaf}<HeadphoneOff size={16} />{:else}<Headphones size={16} />{/if}
-      </button>
-      <button class="icon-btn" use:tip={'Profile'} onclick={() => openSettings('profile')}><Settings size={16} /></button>
-    </div>
-  </aside>
-
+    {#if current && current.kind !== 'dm'}
+      <button class="icon-btn" class:on={showMembers} use:tip={showMembers ? 'Hide people' : 'Show people'} onclick={() => (showMembers = !showMembers)}><Users size={16} /></button>
+    {/if}
+    {#if chat.canManage}<button class="icon-btn" use:tip={'Add channel'} onclick={() => newChannel()}><Plus size={16} /></button>{/if}
+  {/snippet}
   <main class="main">
     {#if chat.view.channel === '@friends'}
       <div class="fview" in:fade={{ duration: 260, delay: 60 }}><Friends {onuser} /></div>
     {:else if current}
       {@const I = current.kind === 'dm' ? AtSign : (ICON[current.kind] ?? Hash)}
-      <header class="mh">
-        {#if current.kind === 'dm'}
-          {@const p = dmPeer(current)}
-          <Avatar user={p} size={26} status decoration={false} />
-          <h2>{p?.display ?? 'Direct message'}</h2>
-          <span class="topic">@{p?.username}</span>
-        {:else}
-          <I size={19} strokeWidth={1.9} class="hi" />
-          <h2>{current.name}</h2>
-          {#if current.topic}<span class="sep"></span><span class="topic">{current.topic}</span>{/if}
-        {/if}
-        <span class="grow"></span>
-        {#if current.kind !== 'voice' && current.kind !== 'forum'}
-          <div class="pinwrap">
-            <button class="icon-btn" class:on={pins} use:tip={'Pinned messages'} onclick={showPins}><Pin size={17} /></button>
-            {#if pins}
-              <div class="pins" transition:scale={{ start: 0.96, duration: 200 }}>
-                <h4>Pinned messages</h4>
-                {#each pins as m (m.id)}
-                  <div class="pm">
-                    <Avatar user={userOf(m.author)} size={22} decoration={false} />
-                    <div><b>{userOf(m.author)?.display}</b><p>{m.body}</p></div>
-                  </div>
-                {:else}
-                  <p class="none">Nothing pinned here yet.</p>
-                {/each}
-              </div>
-            {/if}
-          </div>
-        {/if}
-        {#if current.kind !== 'dm'}
-          <button class="icon-btn" class:on={showMembers} use:tip={showMembers ? 'Hide people' : 'Show people'} onclick={() => (showMembers = !showMembers)}><Users size={17} /></button>
-        {/if}
-      </header>
       <div class="body">
         {#key current.id}
           <div class="view" in:fade={{ duration: 260, delay: 60 }} out:fade={{ duration: 140 }}>
@@ -301,7 +287,7 @@
       </div>
     {/if}
   </main>
-</div>
+</AppShell>
 
 {#if pop}
   {#key pop.user.id}<UserPop user={pop.user} role={pop.role} onclose={() => (pop = null)}>
@@ -362,68 +348,37 @@
 {/if}
 
 <style>
-  .chat {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    background: var(--bg);
-  }
-  .side {
-    width: 250px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    background: var(--chrome-solid);
-    border-right: 1px solid var(--line);
-  }
-  .sh {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 52px;
-    padding: 0 10px 0 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .ttl {
-    flex: 1;
-    font-size: 15px;
-    font-weight: 700;
-  }
   .link {
     display: grid;
     place-items: center;
+    width: 30px;
+    height: 30px;
     color: var(--faint);
   }
-  .list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 8px 8px 16px;
+  .s-scroll {
     opacity: 0;
-    transition: opacity 360ms var(--ease);
+    transition: opacity 300ms var(--ease);
   }
-  .list.ready {
+  .s-scroll.ready {
     opacity: 1;
   }
   .cat {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .cat .ct {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: center;
-    gap: 4px;
-    width: 100%;
-    margin-top: 14px;
-    padding: 4px 4px 4px 2px;
-    font-size: 11px;
-    font-weight: 650;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--faint);
-  }
-  .cat:hover {
-    color: var(--muted);
-  }
-  .cat span:nth-child(2) {
-    flex: 1;
+    gap: 6px;
+    height: 100%;
+    color: inherit;
+    font: inherit;
     text-align: left;
+  }
+  .cat .ct:hover {
+    color: var(--muted);
   }
   .cat :global(.chev) {
     transition: transform var(--t) var(--spring);
@@ -434,10 +389,12 @@
   .cat .add {
     display: grid;
     place-items: center;
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 6px;
+    color: var(--faint);
     opacity: 0;
+    transition: opacity var(--t-fast);
   }
   .cat:hover .add {
     opacity: 1;
@@ -446,176 +403,86 @@
     background: var(--hover);
     color: var(--text);
   }
-  .ch,
-  .dm {
-    position: relative;
+  .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .cb {
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
-    height: 34px;
-    margin: 1px 0;
-    padding: 0 8px;
-    border-radius: 9px;
-    color: var(--faint);
+    gap: 10px;
+    height: 36px;
+    color: inherit;
     text-align: left;
-    transition:
-      background var(--t-fast),
-      color var(--t-fast);
   }
-  .dm {
-    height: 42px;
+  .cb span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
-  .dm.fr {
-    margin-bottom: 8px;
-  }
-  .fri {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-  }
-  .fview {
-    height: 100%;
-  }
-  .ch:hover,
-  .dm:hover {
-    background: var(--hover);
-    color: var(--muted);
-  }
-  .ch.on,
-  .dm.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-    color: var(--text);
-  }
-  .ch.unread,
-  .dm.unread {
+  .s-item.unread {
     color: var(--text);
     font-weight: 600;
   }
-  .ch.unread::before {
-    content: '';
-    position: absolute;
-    left: -8px;
-    width: 4px;
-    height: 8px;
-    border-radius: 0 4px 4px 0;
+  .dm {
+    padding-left: 8px;
+  }
+  .s-item em {
+    flex: none;
+    font-style: normal;
+  }
+  .dotu {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 50%;
     background: var(--text);
   }
-  .cn {
+  .fview {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+  }
+  .vus {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 0 0 4px 30px;
+  }
+  .vu {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: left;
+    transition:
+      background var(--t-fast),
+      color 160ms;
+  }
+  .vu:hover {
+    background: var(--hover);
+  }
+  .vu.talk {
+    color: var(--text);
+  }
+  .vu span {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .gear {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-    opacity: 0;
+  .vu :global(.vm) {
+    flex: none;
     color: var(--faint);
   }
-  .ch:hover .gear {
-    opacity: 1;
-  }
-  .gear:hover {
-    color: var(--text);
-  }
-  .badge,
-  .count {
-    display: grid;
-    place-items: center;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 99px;
-    background: var(--text);
-    color: var(--bg);
-    font-size: 11px;
-    font-weight: 700;
-  }
-  .dotu {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--text);
-  }
-  .vus {
-    padding: 0 0 4px 26px;
-  }
-  .vu {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    width: 100%;
-    height: 28px;
-    padding: 0 6px;
-    border-radius: 7px;
-    color: var(--muted);
-    font-size: 12.5px;
-  }
-  .vu:hover {
-    background: var(--hover);
-  }
-  .vu :global(.av) {
-    border-radius: 50%;
-    transition: box-shadow 180ms;
-  }
-  .vu.talk {
-    color: var(--text);
-  }
-  .vu.talk :global(.av) {
-    box-shadow:
-      0 0 0 2px var(--panel, var(--bg)),
-      0 0 0 4px var(--text);
-  }
-  /* Three bars bouncing beside the name of whoever is talking. */
-  .eq {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 11px;
-    flex: none;
-  }
-  .eq b {
-    width: 2.5px;
-    height: 100%;
-    border-radius: 2px;
-    background: var(--text);
-    transform-origin: bottom;
-    animation: eq 0.9s ease-in-out infinite;
-  }
-  .eq b:nth-child(2) {
-    animation-delay: -0.3s;
-  }
-  .eq b:nth-child(3) {
-    animation-delay: -0.6s;
-  }
-  @keyframes eq {
-    0%,
-    100% {
-      transform: scaleY(0.3);
-    }
-    50% {
-      transform: scaleY(1);
-    }
-  }
-  .vu :global(.vm) {
-    color: var(--muted);
-    flex: none;
-  }
-  .vu span {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: left;
-  }
   .none {
-    margin: 6px 10px;
+    margin: 4px 11px;
     font-size: 12.5px;
     color: var(--faint);
   }
@@ -623,11 +490,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 8px 6px;
-    padding: 8px 8px 8px 12px;
-    border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    padding: 6px 4px 6px 11px;
   }
   .vct {
     flex: 1;
@@ -636,31 +499,20 @@
     flex-direction: column;
   }
   .live {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 650;
     color: var(--text);
   }
-  .live i {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--text);
-    animation: glow 1.6s ease-in-out infinite;
-  }
-  @keyframes glow {
-    50% {
-      box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 20%, transparent);
-    }
-  }
   .vcn {
-    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--muted);
+    font-size: 12px;
     text-align: left;
   }
   .vcn:hover {
+    color: var(--text);
     text-decoration: underline;
   }
   .leave:hover {
@@ -670,8 +522,7 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 8px;
-    border-top: 1px solid var(--line);
+    padding: 2px 0 0;
   }
   .mea {
     flex: 1;
@@ -679,71 +530,42 @@
     display: flex;
     align-items: center;
     gap: 9px;
-    padding: 4px;
-    border-radius: 9px;
+    padding: 4px 6px;
+    border-radius: var(--r-md);
     text-align: left;
   }
   .mea:hover {
     background: var(--hover);
   }
   .men {
-    min-width: 0;
     display: flex;
     flex-direction: column;
+    min-width: 0;
   }
   .men > span {
-    font-size: 11.5px;
-    color: var(--faint);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--faint);
   }
   .icon-btn.bad {
     color: #ff8f8f;
   }
-  .main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .mh {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 52px;
-    flex: none;
-    padding: 0 12px 0 18px;
-    border-bottom: 1px solid var(--line);
-    min-width: 0;
-  }
-  .mh :global(.hi) {
-    color: var(--faint);
-    flex: none;
-  }
-  h2 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 650;
-    white-space: nowrap;
-  }
-  .sep {
-    width: 1px;
-    height: 18px;
-    background: var(--line);
-  }
   .topic {
-    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--muted);
+    margin-left: 8px;
     font-size: 13px;
+    color: var(--faint);
   }
-  .grow {
-    flex: 1;
+  .main {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
   }
-  /* Channels crossfade: the outgoing and incoming views share one grid cell. */
   .body {
     flex: 1;
     min-height: 0;
@@ -765,10 +587,8 @@
     grid-column: 2;
     width: 240px;
     overflow: hidden;
-    border-left: 1px solid var(--line);
-    transition:
-      width 460ms var(--glide),
-      border-color 460ms var(--glide);
+    background: color-mix(in srgb, var(--text) 2%, transparent);
+    transition: width 460ms var(--glide);
   }
   .mwrap > :global(.members) {
     width: 240px;
@@ -780,7 +600,6 @@
   }
   .mwrap.shut {
     width: 0;
-    border-color: transparent;
   }
   .mwrap.shut > :global(.members) {
     opacity: 0;

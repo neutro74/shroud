@@ -6,10 +6,11 @@
   import { cubicOut } from 'svelte/easing';
   import { tick } from 'svelte';
   import { tip } from '../../lib/tooltip.js';
+  import AppShell from '../ui/AppShell.svelte';
   import { toast } from '../../lib/state.svelte.js';
   import { notesDoc, newNote, sorted, titleOf, preview } from '../../lib/notes-app.svelte.js';
   import { complete } from '../../lib/aiquick.js';
-  import { Plus, Search, Pin, PinOff, Trash2, Sparkles, X, StickyNote, Check } from '@lucide/svelte';
+  import { Plus, Search, Pin, PinOff, Trash2, Sparkles, X, StickyNote, Check, NotebookPen } from '@lucide/svelte';
 
   let q = $state('');
   let currentId = $state(null);
@@ -97,16 +98,14 @@
   }
 </script>
 
-<div class="notes">
-  <aside class="list">
-    <div class="lt">
-      <h2>Notes</h2>
-      <button class="icon-btn" use:tip={'New note'} onclick={create}><Plus size={18} /></button>
-    </div>
-    <label class="srch"><Search size={14} /><input bind:value={q} placeholder="Search notes" spellcheck="false" /></label>
-    <div class="scroll">
+<AppShell id="notes" title={current ? titleOf(current) : 'Notes'} icon={NotebookPen}>
+  {#snippet side()}
+    <button class="s-new" onclick={create}><Plus size={16} /> New note</button>
+    <label class="s-item srch"><Search size={15} /><input bind:value={q} placeholder="Search notes" spellcheck="false" /></label>
+    <div class="s-div"></div>
+    <div class="s-scroll">
       {#each shown as n (n.id)}
-        <button class="it" class:on={n.id === currentId} onclick={() => (currentId = n.id)} animate:flip={{ duration: 260, easing: cubicOut }} in:fly={{ y: -6, duration: 240 }}>
+        <button class="s-item it" class:on={n.id === currentId} onclick={() => (currentId = n.id)} animate:flip={{ duration: 260, easing: cubicOut }} in:fly={{ y: -6, duration: 240 }}>
           <span class="it1"><b>{titleOf(n)}</b>{#if n.pinned}<Pin size={11} />{/if}</span>
           <span class="it2"><time>{when(n.updated)}</time>{preview(n) || 'No more text'}</span>
         </button>
@@ -114,21 +113,21 @@
         <p class="none">{q ? 'No notes match.' : 'No notes yet.'}</p>
       {/each}
     </div>
-  </aside>
-
+  {/snippet}
+  {#snippet lead()}
+    {#if current}<span class="meta">{when(current.updated)} · {words} {words === 1 ? 'word' : 'words'}</span>{/if}
+  {/snippet}
+  {#snippet trail()}
+    {#if current}
+      <button class="aib" class:on={ai} onclick={() => (ai ? closeAi() : (ai = { pick: true }))}><Sparkles size={15} /> Assist</button>
+      <button class="icon-btn" use:tip={current.pinned ? 'Unpin' : 'Pin to top'} onclick={() => ((current.pinned = !current.pinned), touch(current))}>{#if current.pinned}<PinOff size={16} />{:else}<Pin size={16} />{/if}</button>
+      <button class="icon-btn" use:tip={'Delete note'} onclick={() => remove(current)}><Trash2 size={16} /></button>
+    {/if}
+  {/snippet}
   <main class="ed">
     {#if current}
       {#key current.id}
         <div class="page" in:fade={{ duration: 220 }}>
-          <div class="tools">
-            <span class="meta">{when(current.updated)} · {words} {words === 1 ? 'word' : 'words'}</span>
-            <span class="grow"></span>
-            <div class="aiw">
-              <button class="aib" class:on={ai} use:tip={'Ask the assistant'} onclick={() => (ai ? closeAi() : (ai = { pick: true }))}><Sparkles size={15} /> Assist</button>
-            </div>
-            <button class="icon-btn" use:tip={current.pinned ? 'Unpin' : 'Pin to top'} onclick={() => ((current.pinned = !current.pinned), touch(current))}>{#if current.pinned}<PinOff size={16} />{:else}<Pin size={16} />{/if}</button>
-            <button class="icon-btn" use:tip={'Delete note'} onclick={() => remove(current)}><Trash2 size={16} /></button>
-          </div>
           {#if ai}
             <div class="ai" transition:slide={{ duration: 240 }}>
               {#if ai.pick}
@@ -159,45 +158,11 @@
       </div>
     {/if}
   </main>
-</div>
+</AppShell>
 
 <style>
-  .notes {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    background: var(--bg);
-  }
-  .list {
-    width: 300px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 22px 12px 12px 18px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .lt {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 4px 0 8px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-  }
   .srch {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 11px;
-    background: color-mix(in srgb, var(--text) 5%, transparent);
-    color: var(--faint);
+    cursor: text;
   }
   .srch input {
     flex: 1;
@@ -206,28 +171,20 @@
     border: 0;
     outline: none;
     color: var(--text);
-  }
-  .scroll {
-    flex: 1;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    font: 13.5px var(--font);
   }
   .it {
-    display: flex;
     flex-direction: column;
-    gap: 3px;
-    padding: 11px 12px;
-    border-radius: 13px;
-    text-align: left;
-    transition: background var(--t);
+    align-items: stretch;
+    gap: 2px;
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
-  .it:hover {
-    background: var(--hover);
-  }
-  .it.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
+  .meta {
+    margin-left: 8px;
+    font-size: 12.5px;
+    color: var(--faint);
+    white-space: nowrap;
   }
   .it1 {
     display: flex;
@@ -263,9 +220,8 @@
     text-align: center;
   }
   .ed {
-    position: relative;
-    flex: 1;
-    min-width: 0;
+    position: absolute;
+    inset: 0;
     overflow-y: auto;
   }
   .page {

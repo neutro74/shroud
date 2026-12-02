@@ -5,6 +5,7 @@
   import { cubicOut } from 'svelte/easing';
   import { yt, nav, goBack, lib, get, pic, ytimg, isSub, toggleSub, toggleIn } from '../../lib/youtube.svelte.js';
   import { tip } from '../../lib/tooltip.js';
+  import AppShell from '../ui/AppShell.svelte';
   import { toast } from '../../lib/state.svelte.js';
   import Card from '../youtube/Card.svelte';
   import Row from '../youtube/Row.svelte';
@@ -140,38 +141,39 @@
   const on = (id) => (id === 'later' || id === 'liked' ? view.name === 'playlist' && view.key === id : view.name === id);
 </script>
 
-<div class="yt">
-  <aside class="side">
-    <div class="brand"><TvMinimalPlay size={22} strokeWidth={1.7} /> YouTube</div>
-    {#each NAV as [id, label, I] (id)}
-      <button class="nv" class:on={on(id)} onclick={() => go(id)}><I size={18} strokeWidth={1.8} /> {label}</button>
-    {/each}
-    {#if lib.data.lists.length}
-      <span class="hd">Playlists</span>
-      {#each lib.data.lists as l (l.id)}
-        <button class="nv" class:on={view.name === 'playlist' && view.id === l.id && view.local} onclick={() => (yt.back = [], nav({ name: 'playlist', local: true, id: l.id }))}><ListVideo size={18} strokeWidth={1.8} /> <span class="el">{l.name}</span></button>
+<AppShell id="youtube" title="YouTube" icon={TvMinimalPlay}>
+  {#snippet side()}
+    <div class="s-scroll">
+      {#each NAV as [id, label, I] (id)}
+        <button class="s-item" class:on={on(id)} onclick={() => go(id)}><I size={16} strokeWidth={1.8} /> <span>{label}</span></button>
       {/each}
-    {/if}
-    {#if lib.data.subs.length}
-      <span class="hd">Subscriptions</span>
-      {#each lib.data.subs as c (c.id)}
-        <button class="nv ch" class:on={view.name === 'channel' && view.id === c.id} onclick={() => nav({ name: 'channel', id: c.id })}>
-          {#if c.avatar}<img use:ytimg src={pic(c.avatar)} alt="" />{:else}<span class="ph"></span>{/if}<span class="el">{c.name}</span>
-        </button>
-      {/each}
-    {/if}
-  </aside>
-
+      {#if lib.data.lists.length}
+        <div class="s-label">Playlists</div>
+        {#each lib.data.lists as l (l.id)}
+          <button class="s-item" class:on={view.name === 'playlist' && view.id === l.id && view.local} onclick={() => ((yt.back = []), nav({ name: 'playlist', local: true, id: l.id }))}><ListVideo size={16} strokeWidth={1.8} /> <span>{l.name}</span></button>
+        {/each}
+      {/if}
+      {#if lib.data.subs.length}
+        <div class="s-label">Subscriptions</div>
+        {#each lib.data.subs as c (c.id)}
+          <button class="s-item ch" class:on={view.name === 'channel' && view.id === c.id} onclick={() => nav({ name: 'channel', id: c.id })}>
+            {#if c.avatar}<img use:ytimg src={pic(c.avatar)} alt="" />{:else}<i class="ph"></i>{/if}<span>{c.name}</span>
+          </button>
+        {/each}
+      {/if}
+    </div>
+  {/snippet}
+  {#snippet lead()}
+    {#if yt.back.length}<button class="icon-btn" onclick={goBack} use:tip={'Back'} in:fade={{ duration: 150 }}><ArrowLeft size={16} /></button>{/if}
+  {/snippet}
+  {#snippet center()}
+    <form class="s-search" onsubmit={search}>
+      <Search size={15} strokeWidth={1.9} />
+      <input bind:value={q} placeholder="Search YouTube, or paste a link" spellcheck="false" />
+      {#if q}<button type="button" class="clr" onclick={() => (q = '')} aria-label="Clear"><X size={14} /></button>{/if}
+    </form>
+  {/snippet}
   <main class="yt-main" onscroll={onScroll}>
-    <header class="top">
-      {#if yt.back.length}<button class="back" onclick={goBack} use:tip={'Back'} in:fade={{ duration: 150 }}><ArrowLeft size={18} /></button>{/if}
-      <form class="sb" onsubmit={search}>
-        <Search size={16} strokeWidth={1.9} />
-        <input bind:value={q} placeholder="Search YouTube, or paste a link" spellcheck="false" />
-        {#if q}<button type="button" class="clr" onclick={() => (q = '')} aria-label="Clear"><X size={14} /></button>{/if}
-      </form>
-    </header>
-
     {#key view}
       <div class="view" in:fade={{ duration: 220 }}>
         {#if view.name === 'watch'}
@@ -301,137 +303,23 @@
       </div>
     {/key}
   </main>
-</div>
+</AppShell>
 
 <style>
-  .yt {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    background: var(--bg);
-  }
-  .side {
-    width: 236px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    overflow-y: auto;
-    padding: 18px 12px 20px 16px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 10px 16px;
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-  .nv {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    height: 40px;
-    padding: 0 12px;
-    border-radius: 12px;
-    color: var(--muted);
-    font-weight: 550;
-    text-align: left;
-    transition:
-      background var(--t),
-      color var(--t);
-  }
-  .nv:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .nv.on {
-    background: color-mix(in srgb, var(--text) 9%, transparent);
-    color: var(--text);
-  }
-  .nv.ch img,
+  .ch img,
   .ph {
-    width: 24px;
-    height: 24px;
+    width: 20px;
+    height: 20px;
     flex: none;
+    margin-left: -2px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--text) 8%, transparent);
-  }
-  .nv.ch {
-    gap: 12px;
-  }
-  .el {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hd {
-    margin: 18px 12px 6px;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: var(--faint);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
   .yt-main {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    overflow-y: auto;
-  }
-  .top {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 14px 28px;
-    background: linear-gradient(var(--bg) 75%, transparent);
-  }
-  .back {
     position: absolute;
-    left: 28px;
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    color: var(--muted);
-  }
-  .back:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .sb {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: min(620px, 100%);
-    height: 44px;
-    padding: 0 12px 0 18px;
-    border-radius: 22px;
-    background: color-mix(in srgb, var(--text) 6%, transparent);
-    color: var(--faint);
-    transition:
-      background var(--t),
-      box-shadow var(--t);
-  }
-  .sb:focus-within {
-    background: color-mix(in srgb, var(--text) 8%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
-  }
-  .sb input {
-    flex: 1;
-    min-width: 0;
-    background: none;
-    border: 0;
-    outline: none;
-    color: var(--text);
-    font-size: 14.5px;
+    inset: 0;
+    overflow-y: auto;
+    padding-top: 18px;
   }
   .clr {
     display: grid;

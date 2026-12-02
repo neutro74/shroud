@@ -85,9 +85,8 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
     align-items: center;
     gap: 16px;
-    height: 84px;
-    padding: 0 20px;
-    background: color-mix(in srgb, var(--text) 2.5%, transparent);
+    height: 78px;
+    padding: 0 18px 0 12px;
   }
   .now {
     display: flex;

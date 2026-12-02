@@ -1,4 +1,5 @@
 <script>
+  import { ui } from '../../lib/state.svelte.js';
   // shroud://calculator: a scientific calculator with history, and a unit converter.
   import { fly, slide, fade } from 'svelte/transition';
   import { flip } from 'svelte/animate';
@@ -108,7 +109,7 @@
   const swap = () => ([from, to] = [to, from]);
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydown={(e) => ui.space === 'apps' && onKey(e)} />
 
 <div class="calc">
   <div class="seg">

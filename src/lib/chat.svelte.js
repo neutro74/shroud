@@ -114,6 +114,7 @@ export function typing(channel) {
 }
 
 export function markRead(channel) {
+  if (!chatVisible) return;
   const u = chat.unread[channel];
   const items = chat.messages[channel]?.items;
   const last = items?.at(-1)?.id;
