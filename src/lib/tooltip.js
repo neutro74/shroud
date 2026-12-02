@@ -13,8 +13,22 @@ function ensure() {
   return el;
 }
 
+// A tooltip can outlive its button (the button is removed, hidden or covered without a pointerleave), so
+// while one shows it checks its button is still there and under the pointer.
+let watch = 0;
+function guard() {
+  clearInterval(watch);
+  watch = setInterval(() => {
+    if (!owner || !owner.isConnected || !owner.matches(':hover') || owner.closest('[inert]')) hide();
+  }, 250);
+}
+for (const ev of ['pointerdown', 'wheel', 'keydown', 'blur']) addEventListener(ev, () => owner && hide(), { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => owner && hide());
+
 function show(node, opts) {
+  if (!node.isConnected || !node.matches(':hover')) return;
   const t = ensure();
+  guard();
   t.replaceChildren();
   const label = document.createElement('span');
   label.textContent = opts.label;
@@ -49,6 +63,7 @@ function show(node, opts) {
 
 function hide() {
   clearTimeout(timer);
+  clearInterval(watch);
   if (owner) warmUntil = performance.now() + 400;
   owner = null;
   el?.classList.remove('on');

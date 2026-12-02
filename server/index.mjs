@@ -9,6 +9,7 @@ import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { httpRelay, stats } from './http-relay.mjs';
 import { resolveKey, mediaInfo } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
+import { serveArt } from './art.mjs';
 import { MEDIA_DIR, DATA_DIR } from './store.mjs';
 import { readFileSync } from 'node:fs';
 import { upgradeLive } from './live.mjs';
@@ -113,6 +114,8 @@ const server = http.createServer((req, res) => {
     if (req.method === 'HEAD') return res.end();
     return createReadStream(join(MEDIA_DIR, info.id)).pipe(res);
   }
+  const art = /^\/wisp\/art\/(\d+)\/([\w.]+)$/.exec(url.pathname);
+  if (art && req.method === 'GET') return void serveArt(art[1], art[2], req, res);
   const link = /^\/wisp\/link\/([a-z]+)\/return$/.exec(url.pathname);
   if (link && req.method === 'GET') return void linkReturn(link[1], url, res);
   // The newest published version, for the permanent link (launcher/index.html) and open copies of Shroud.

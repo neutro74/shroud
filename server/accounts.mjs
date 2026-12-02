@@ -314,6 +314,15 @@ export const routes = {
 
   'POST /media': ({ user, raw }) => saveMedia(user.id, raw),
 
+  // Roughly where the person is, from their connection's address, for when the browser won't share location.
+  'GET /geo': async ({ ip }) => {
+    const addr = String(ip || '').replace(/^::ffff:/, '');
+    if (!addr || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(addr)) fail(404, 'Can’t tell where you are from here.');
+    const r = await fetch(`http://ip-api.com/json/${encodeURIComponent(addr)}?fields=status,city,regionName,country,lat,lon,timezone`, { signal: AbortSignal.timeout(8000) }).then((x) => x.json()).catch(() => null);
+    if (r?.status !== 'success') fail(404, 'Can’t tell where you are.');
+    return { name: r.city, region: [r.regionName, r.country].filter(Boolean).join(', '), lat: r.lat, lon: r.lon, tz: r.timezone };
+  },
+
   'GET /users/:name': ({ params }) => {
     const row = userByName(params.name) ?? userById(params.name);
     if (!row || row.disabled) fail(404, 'No such user.');

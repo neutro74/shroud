@@ -1,7 +1,7 @@
 <script>
   // A channel's (or forum post's, or DM's) messages and the box to write in.
   import { fly, fade, slide } from 'svelte/transition';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { chat, userOf, loadMessages, send, typing, markRead } from '../../lib/chat.svelte.js';
   import { account, uploadImage, mediaUrl } from '../../lib/account.svelte.js';
   import { toast } from '../../lib/state.svelte.js';
@@ -23,8 +23,12 @@
   let flash = $state(null);
   let shown = $state(false);
 
+  // Runs when the channel changes, and only then: everything inside reads and writes state untracked.
   $effect(() => {
     const c = channel;
+    untrack(() => open(c));
+  });
+  function open(c) {
     reply = null;
     files = [];
     text = localStorage.getItem('shroud:draft:' + c) ?? '';
@@ -34,7 +38,7 @@
     if (!shown) loadMessages(c).then(() => tick().then(() => (scrollDown(true), (shown = true))));
     else tick().then(() => scrollDown(true));
     markRead(c);
-  });
+  }
   $effect(() => {
     localStorage.setItem('shroud:draft:' + channel, text);
   });

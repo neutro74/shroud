@@ -1,6 +1,5 @@
 <script>
   // Everyone, online first, with admins and moderators marked.
-  import { fly } from 'svelte/transition';
   import { flip } from 'svelte/animate';
   import { chat, userOf, loadMembers } from '../../lib/chat.svelte.js';
   import Avatar from '../profile/Avatar.svelte';
@@ -20,7 +19,7 @@
   const offline = $derived(sorted.filter((m) => (userOf(m.id)?.status ?? 'offline') === 'offline'));
 </script>
 
-<aside class="members" transition:fly={{ x: 20, duration: 260 }}>
+<aside class="members">
   {#each [['Online', online], ['Offline', offline]] as [label, group] (label)}
     {#if group.length}
       <h5>{label} — {group.length}</h5>

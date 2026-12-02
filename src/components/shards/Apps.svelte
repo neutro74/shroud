@@ -23,15 +23,10 @@
 
 {#if View}
   <div class="app" in:scale={{ start: 0.97, duration: 320, easing: cubicOut, opacity: 0 }}>
-    <header class="ab">
-      <button class="back" onclick={() => (ui.app = null)}><ChevronLeft size={16} /> Apps</button>
-      <div class="switch">
-        {#each list as [id, a] (id)}
-          <button class:on={id === current} onclick={() => openApp(id)} title={a.title}><a.icon size={16} strokeWidth={1.7} /></button>
-        {/each}
-      </div>
-      <span class="title">{APPS[current].title}</span>
-    </header>
+    <!-- Back to the apps: a small tab on the left edge, faint until the pointer comes near. -->
+    <div class="edge-back">
+      <button onclick={() => (ui.app = null)} aria-label="All apps" title="All apps"><ChevronLeft size={16} strokeWidth={2} /></button>
+    </div>
     <div class="view">
       {#key current}
         <div class="vi" in:fade={{ duration: 200 }}><View /></div>
@@ -169,60 +164,36 @@
     display: flex;
     flex-direction: column;
   }
-  .ab {
+  .edge-back {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    z-index: 40;
+    width: 44px;
+    height: 120px;
+    margin-top: -60px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    height: 46px;
-    flex: none;
-    padding: 0 12px 0 8px;
-    margin: 0;
-    border-bottom: 1px solid var(--line);
   }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    height: 30px;
-    padding: 0 10px 0 6px;
-    border-radius: 9px;
-    color: var(--muted);
-    font-weight: 550;
-  }
-  .back:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .switch {
-    display: flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 11px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .switch button {
+  .edge-back button {
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 26px;
-    border-radius: 8px;
-    color: var(--faint);
+    width: 22px;
+    height: 56px;
+    border-radius: 0 14px 14px 0;
+    background: color-mix(in srgb, var(--surface2) 90%, transparent);
+    color: var(--text);
+    opacity: 0.18;
+    transform: translateX(-6px);
     transition:
-      background var(--t-fast),
-      color var(--t-fast);
+      opacity 240ms var(--ease),
+      transform 320ms var(--spring),
+      width 320ms var(--spring);
   }
-  .switch button:hover {
-    color: var(--text);
-  }
-  .switch button.on {
-    background: var(--raised);
-    color: var(--text);
-  }
-  .title {
-    margin-left: auto;
-    color: var(--muted);
-    font-size: 12.5px;
+  .edge-back:hover button {
+    opacity: 1;
+    transform: none;
+    width: 30px;
   }
   .view {
     position: relative;

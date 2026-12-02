@@ -1,40 +1,35 @@
 <script module>
-  import { cubicOut, backOut } from 'svelte/easing';
-  // The shell grows out of its edge like a drop: narrow and tall-cornered at first, then settling to its shape.
-  export function grow(node, { edge = 'bottom', duration = 460 } = {}) {
+  import { cubicOut, cubicIn } from 'svelte/easing';
+  // Slides straight out of its edge, and back into it.
+  export function edgeSlide(node, { edge = 'bottom', duration = 380, out = false } = {}) {
     const axis = edge === 'bottom' || edge === 'top' ? 'Y' : 'X';
-    const across = axis === 'Y' ? 'X' : 'Y';
+    const sign = edge === 'bottom' || edge === 'right' ? 1 : -1;
     return {
-      duration,
-      css: (t) => {
-        const e = backOut(t);
-        const c = cubicOut(t);
-        return `transform: scale${axis}(${Math.max(0, e)}) scale${across}(${0.55 + 0.45 * c}); opacity: ${Math.min(1, t * 3)};`;
-      },
+      duration: out ? 260 : duration,
+      easing: out ? cubicIn : cubicOut,
+      css: (t, u) => `transform: translate${axis}(${sign * u * 100}%)`,
     };
   }
 </script>
 
 <script>
   // A panel that comes out of an edge of the window, joined to it by curved corners, instead of floating.
-  import { fade, fly } from 'svelte/transition';
   let { edge = 'bottom', radius = 28, children, class: cls = '', style = '', onpointerenter, onpointerleave, label = '' } = $props();
-  const fromEdge = { bottom: { y: 24 }, top: { y: -24 }, right: { x: 24 }, left: { x: -24 } };
 </script>
 
-<div class="ep {edge} {cls}" style="--r:{radius}px;{style}" {onpointerenter} {onpointerleave} role="dialog" aria-label={label}>
-  <div class="shell" transition:grow={{ edge }}>
+<div class="ep {edge} {cls}" style="--r:{radius}px;{style}" {onpointerenter} {onpointerleave} role="dialog" aria-label={label} in:edgeSlide={{ edge }} out:edgeSlide={{ edge, out: true }}>
+  <div class="shell">
     <span class="fillet a"></span>
     <span class="fillet b"></span>
   </div>
-  <div class="content" in:fly={{ ...fromEdge[edge], duration: 380, delay: 120, easing: cubicOut }} out:fade={{ duration: 120 }}>
+  <div class="content">
     {@render children()}
   </div>
 </div>
 
 <style>
   .ep {
-    --bgc: color-mix(in srgb, var(--chrome-solid, var(--bg)) 94%, transparent);
+    --bgc: color-mix(in srgb, var(--chrome-solid, var(--bg)) 96%, transparent);
     position: fixed;
     z-index: 863;
   }
@@ -60,7 +55,6 @@
   }
   .bottom .shell {
     border-radius: var(--r) var(--r) 0 0;
-    transform-origin: 50% 100%;
   }
   .bottom .a {
     left: calc(var(--r) * -1);
@@ -77,7 +71,6 @@
   }
   .right .shell {
     border-radius: var(--r) 0 0 var(--r);
-    transform-origin: 100% 50%;
   }
   .right .a {
     right: 0;

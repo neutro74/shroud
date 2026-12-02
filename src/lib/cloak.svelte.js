@@ -224,7 +224,7 @@ export function launchBlank() {
   self.hash = '';
   self.searchParams.set('embedded', '1');
   f.src = self.href;
-  f.allow = 'fullscreen; clipboard-read; clipboard-write; autoplay; camera; microphone; display-capture';
+  f.allow = 'fullscreen; clipboard-read; clipboard-write; autoplay; camera; microphone; display-capture; geolocation; gamepad; screen-wake-lock';
   f.allowFullscreen = true;
   d.body.append(f);
   setTimeout(() => location.replace(settings.cloak.panicUrl || 'https://classroom.google.com/'), 150);

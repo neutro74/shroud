@@ -1,80 +1,72 @@
 <script>
-  // The Games Shard: the admins' catalog of games (each one hosted where it lives), with favourites and
-  // recently played kept on the account. A game opens full-size here, through the proxy.
-  import { fly, fade, scale, slide } from 'svelte/transition';
-  import { flip } from 'svelte/animate';
+  // The Games Shard: GameBox's games and Garry's Mod (Garry's Web), with Steam's art. GameBox games open in
+  // Veil's own player in a new tab, since their engines need a cross-origin isolated page of their own.
+  // Games admins add by address play here, through the proxy.
+  import { fade, fly } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
-  import { api, mediaUrl, isAdmin, syncedDoc, uploadImage } from '../../lib/account.svelte.js';
+  import { api, isAdmin, syncedDoc, mediaUrl, uploadImage } from '../../lib/account.svelte.js';
   import { toast } from '../../lib/state.svelte.js';
-  import { hostOf } from '../../lib/url.js';
-  import Favicon from '../ui/Favicon.svelte';
+  import { GAMES, art, playUrl, packSizes, formatBytes } from '../../lib/gamebox.js';
   import ProxyFrame from '../ui/ProxyFrame.svelte';
   import Modal from '../ui/Modal.svelte';
-  import Switch from '../ui/Switch.svelte';
-  import { Search, Heart, Play, Plus, Pencil, Trash2, ChevronLeft, Maximize, RotateCw, Upload, Gamepad2, Clock } from '@lucide/svelte';
+  import { Play, Heart, Plus, ChevronLeft, Maximize, RotateCw, ArrowUpRight, Pencil, Trash2, Upload } from '@lucide/svelte';
 
-  let games = $state(null);
-  let q = $state('');
-  let tag = $state('All');
-  let playing = $state(null);
-  let loaded = $state(false);
-  let reload = $state(0);
-  let editing = $state(null);
-  let stage = $state();
   const mine = syncedDoc('games', { fav: [], recent: [] });
+  let sizes = $state({});
+  packSizes().then((s) => (sizes = s));
 
-  async function load() {
-    try {
-      games = (await api('GET', '/games')).games;
-    } catch (e) {
-      toast(e.message, { icon: 'alert' });
-      games = [];
-    }
-  }
-  $effect(() => {
-    load();
-  });
-
-  const tags = $derived(['All', 'Favourites', ...new Set((games ?? []).flatMap((g) => g.tags))]);
-  const shown = $derived(
-    (games ?? []).filter((g) => (tag === 'All' ? true : tag === 'Favourites' ? mine.data.fav.includes(g.id) : g.tags.includes(tag))).filter((g) => !q || (g.title + ' ' + g.description + ' ' + g.tags.join(' ')).toLowerCase().includes(q.toLowerCase())),
-  );
-  const featured = $derived((games ?? []).filter((g) => g.featured));
-  const recent = $derived(mine.data.recent.map((id) => games?.find((g) => g.id === id)).filter(Boolean).slice(0, 6));
+  const FEATURED = ['hl2', 'gmod', 'portal', 'terraria', 'deltarune'].map((id) => GAMES.find((g) => g.id === id));
   let hero = $state(0);
+  let paused = false;
   $effect(() => {
-    if (featured.length < 2) return;
-    const t = setInterval(() => (hero = (hero + 1) % featured.length), 7000);
+    const t = setInterval(() => !paused && (hero = (hero + 1) % FEATURED.length), 8000);
     return () => clearInterval(t);
   });
+  const f = $derived(FEATURED[hero]);
+
+  const recent = $derived(mine.data.recent.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean).slice(0, 5));
+  const favs = $derived(GAMES.filter((g) => mine.data.fav.includes(g.id)));
 
   function play(g) {
-    loaded = false;
-    playing = g;
     mine.data.recent = [g.id, ...mine.data.recent.filter((x) => x !== g.id)].slice(0, 20);
-    api('POST', '/games/played', { id: g.id }).catch(() => {});
+    window.open(playUrl(g), '_blank');
   }
   function fav(g, e) {
     e?.stopPropagation();
     mine.data.fav = mine.data.fav.includes(g.id) ? mine.data.fav.filter((x) => x !== g.id) : [...mine.data.fav, g.id];
   }
+  const meta = (g) => [g.year, g.kind, g.external ? 'Garry’s Web' : sizes[g.id] ? formatBytes(sizes[g.id]) : null].filter(Boolean).join(' · ');
 
+  /* ----- games admins added by address ----- */
+  let extra = $state([]);
+  async function loadExtra() {
+    try {
+      extra = (await api('GET', '/games')).games;
+    } catch {}
+  }
+  $effect(() => {
+    loadExtra();
+  });
+  let playing = $state(null);
+  let loaded = $state(false);
+  let reload = $state(0);
+  let stage = $state();
+  let editing = $state(null);
+  let uploading = $state(false);
   async function save() {
     try {
       await api('POST', '/admin/games/save', editing);
       editing = null;
-      load();
+      loadExtra();
     } catch (e) {
       toast(e.message, { icon: 'alert' });
     }
   }
   async function remove(g) {
-    if (!confirm(`Remove ${g.title}?`)) return;
     await api('POST', '/admin/games/delete', { id: g.id });
     editing = null;
-    load();
+    loadExtra();
   }
-  let uploading = $state(false);
   function pickCover() {
     const i = document.createElement('input');
     i.type = 'file';
@@ -83,7 +75,7 @@
       if (!i.files?.[0]) return;
       uploading = true;
       try {
-        editing.cover = await uploadImage(i.files[0], { width: 960, height: 540 });
+        editing.cover = await uploadImage(i.files[0], { width: 600, height: 900 });
       } catch (e) {
         toast(e.message, { icon: 'alert' });
       } finally {
@@ -94,126 +86,103 @@
   }
 </script>
 
-{#snippet cover(g, big = false)}
-  {#if g.cover}
-    <img class="cv" src={mediaUrl(g.cover)} alt="" loading="lazy" />
-  {:else}
-    <!-- No cover yet: a quiet title card. -->
-    <div class="gen" class:big>
-      <span class="fav"><Favicon url={g.url} size={big ? 34 : 26} /></span>
-      <span class="gt">{g.title}</span>
+{#snippet card(g, i)}
+  <div class="card" style:--i={i}>
+    <button class="cv" onclick={() => play(g)} aria-label="Play {g.title}">
+      <img src={art(g.appid, 'library_600x900_2x.jpg')} alt="" loading="lazy" />
+      <span class="shade"></span>
+      <span class="pl"><Play size={18} fill="currentColor" /></span>
+      {#if g.external}<span class="ext"><ArrowUpRight size={13} /></span>{/if}
+    </button>
+    <button class="heart" class:on={mine.data.fav.includes(g.id)} onclick={(e) => fav(g, e)} aria-label="Favourite"><Heart size={14} fill={mine.data.fav.includes(g.id) ? 'currentColor' : 'none'} /></button>
+    <div class="ti">
+      <b>{g.title}</b>
+      <span>{meta(g)}</span>
     </div>
-  {/if}
+  </div>
 {/snippet}
 
 {#if playing}
-  <div class="player" in:scale={{ start: 0.97, duration: 320, easing: cubicOut, opacity: 0 }}>
-    <header class="pb">
-      <button class="back" onclick={() => (playing = null)}><ChevronLeft size={16} /> Games</button>
-      <span class="pt"><Favicon url={playing.url} size={16} /> {playing.title}</span>
-      <span class="grow"></span>
-      <button class="icon-btn" class:on={mine.data.fav.includes(playing.id)} title="Favourite" onclick={() => fav(playing)}><Heart size={16} fill={mine.data.fav.includes(playing.id) ? 'currentColor' : 'none'} /></button>
-      <button class="icon-btn" title="Restart" onclick={() => ((loaded = false), reload++)}><RotateCw size={16} /></button>
-      <button class="icon-btn" title="Full screen" onclick={() => stage?.requestFullscreen?.()}><Maximize size={16} /></button>
-    </header>
+  <div class="player" in:fade={{ duration: 260 }}>
     <div class="stage" bind:this={stage}>
       <ProxyFrame url={playing.url} reloadKey={reload} onload={() => setTimeout(() => (loaded = true), 300)} />
-      {#if !loaded}
-        <div class="loading" out:fade={{ duration: 400 }}>
-          {@render cover(playing, true)}
-          <span class="lt"><span class="spin"></span> Loading {playing.title}</span>
-        </div>
-      {/if}
+      {#if !loaded}<div class="loading" out:fade={{ duration: 400 }}><span class="spin"></span></div>{/if}
+    </div>
+    <div class="corner">
+      <button onclick={() => (playing = null)}><ChevronLeft size={15} /> Games</button>
+      <button onclick={() => ((loaded = false), reload++)} aria-label="Restart"><RotateCw size={14} /></button>
+      <button onclick={() => stage?.requestFullscreen?.()} aria-label="Full screen"><Maximize size={14} /></button>
     </div>
   </div>
 {:else}
-  <div class="lib" in:fade={{ duration: 220 }}>
-    <div class="inner">
-      {#if featured.length}
-        {@const f = featured[hero % featured.length]}
-        <section class="hero">
-          {#key f.id}
-            <div class="hbg" in:fade={{ duration: 700 }}>{@render cover(f, true)}</div>
-          {/key}
-          <div class="hshade"></div>
-          <div class="hc">
-            <span class="kick">Featured</span>
-            {#key f.id}
-              <div in:fly={{ y: 10, duration: 420, easing: cubicOut }}>
-                <h1>{f.title}</h1>
-                <p>{f.description}</p>
-              </div>
-            {/key}
-            <div class="ha">
-              <button class="playb" onclick={() => play(f)}><Play size={16} fill="currentColor" /> Play</button>
-              <button class="ghost" class:on={mine.data.fav.includes(f.id)} onclick={(e) => fav(f, e)}><Heart size={16} fill={mine.data.fav.includes(f.id) ? 'currentColor' : 'none'} /></button>
-            </div>
-            {#if featured.length > 1}
-              <div class="pips">{#each featured as _, i (i)}<button class:on={i === hero % featured.length} onclick={() => (hero = i)} aria-label="Featured {i + 1}"></button>{/each}</div>
-            {/if}
+  <div class="lib">
+    <section class="hero" onpointerenter={() => (paused = true)} onpointerleave={() => (paused = false)} role="region" aria-label="Featured">
+      {#key f.id}
+        <img class="hbg" src={art(f.appid, 'library_hero.jpg')} alt="" in:fade={{ duration: 900 }} out:fade={{ duration: 600 }} />
+      {/key}
+      <div class="hshade"></div>
+      {#key f.id}
+        <div class="hc" in:fly={{ y: 14, duration: 520, delay: 120, easing: cubicOut }}>
+          <img class="logo" src={art(f.appid, 'logo.png')} alt={f.title} />
+          <p>{f.about}</p>
+          <div class="ha">
+            <button class="playb" onclick={() => play(f)}><Play size={16} fill="currentColor" /> Play</button>
+            <span class="hm">{meta(f)}</span>
           </div>
-        </section>
-      {/if}
+        </div>
+      {/key}
+      <div class="pips">{#each FEATURED as _, i (i)}<button class:on={i === hero} onclick={() => (hero = i)} aria-label="Featured {i + 1}"></button>{/each}</div>
+    </section>
 
+    <div class="body">
+      {#if favs.length}
+        <h3>Favourites</h3>
+        <div class="row">{#each favs as g, i (g.id)}{@render card(g, i)}{/each}</div>
+      {/if}
       {#if recent.length}
-        <h4><Clock size={14} /> Jump back in</h4>
-        <div class="row">
-          {#each recent as g (g.id)}
-            <button class="mini" onclick={() => play(g)}>
-              <div class="mc">{@render cover(g)}</div>
-              <span>{g.title}</span>
-            </button>
+        <h3>Jump back in</h3>
+        <div class="row">{#each recent as g, i (g.id)}{@render card(g, i)}{/each}</div>
+      {/if}
+      <h3>Library</h3>
+      <div class="grid">{#each GAMES as g, i (g.id)}{@render card(g, i)}{/each}</div>
+
+      {#if extra.length || isAdmin()}
+        <div class="more">
+          <h3>More</h3>
+          {#if isAdmin()}<button class="add" onclick={() => (editing = { title: '', url: '', description: '', tags: '', cover: null, featured: false })}><Plus size={14} /> Add a game</button>{/if}
+        </div>
+        <div class="grid">
+          {#each extra as g, i (g.id)}
+            <div class="card" style:--i={i}>
+              <button class="cv" onclick={() => ((loaded = false), (playing = g), api('POST', '/games/played', { id: g.id }).catch(() => {}))} aria-label="Play {g.title}">
+                {#if g.cover}<img src={mediaUrl(g.cover)} alt="" loading="lazy" />{:else}<span class="blank">{g.title}</span>{/if}
+                <span class="shade"></span>
+                <span class="pl"><Play size={18} fill="currentColor" /></span>
+              </button>
+              {#if isAdmin()}<button class="heart" onclick={() => (editing = { ...g, tags: g.tags.join(', ') })} aria-label="Edit"><Pencil size={13} /></button>{/if}
+              <div class="ti"><b>{g.title}</b><span>{g.tags.join(' · ')}</span></div>
+            </div>
           {/each}
         </div>
       {/if}
-
-      <div class="bar">
-        <div class="tags">
-          {#each tags as t (t)}
-            <button class:on={tag === t} onclick={() => (tag = t)}>{#if t === 'Favourites'}<Heart size={12} />{/if}{t}</button>
-          {/each}
-        </div>
-        <label class="srch"><Search size={15} /><input bind:value={q} placeholder="Search games" /></label>
-        {#if isAdmin()}<button class="btn" onclick={() => (editing = { title: '', url: '', description: '', tags: '', cover: null, featured: false })}><Plus size={14} /> Add game</button>{/if}
-      </div>
-
-      <div class="grid">
-        {#each shown as g, i (g.id)}
-          <div class="card" style:--i={i} animate:flip={{ duration: 280 }}>
-            <button class="cbtn" onclick={() => play(g)}>
-              <div class="art">
-                {@render cover(g)}
-                <span class="hov"><span class="pl"><Play size={18} fill="currentColor" /></span></span>
-              </div>
-              <div class="meta">
-                <b>{g.title}</b>
-                <span>{g.tags.join(' · ') || hostOf(g.url)}</span>
-              </div>
-            </button>
-            <button class="heart" class:on={mine.data.fav.includes(g.id)} onclick={(e) => fav(g, e)} aria-label="Favourite"><Heart size={14} fill={mine.data.fav.includes(g.id) ? 'currentColor' : 'none'} /></button>
-            {#if isAdmin()}<button class="edit" onclick={() => (editing = { ...g, tags: g.tags.join(', ') })} aria-label="Edit"><Pencil size={13} /></button>{/if}
-          </div>
-        {/each}
-        {#if games && !shown.length}
-          <div class="empty"><Gamepad2 size={30} strokeWidth={1.4} /><p>{tag === 'Favourites' ? 'Heart a game to keep it here.' : 'Nothing matches.'}</p></div>
-        {/if}
-      </div>
     </div>
   </div>
 {/if}
 
 {#if editing}
-  <Modal onclose={() => (editing = null)} width={480} label="Game">
+  <Modal onclose={() => (editing = null)} width={460} label="Game">
     <div class="dlg">
       <h3>{editing.id ? 'Edit game' : 'Add a game'}</h3>
-      <button class="cover-pick" onclick={pickCover}>
-        {#if editing.cover}<img src={mediaUrl(editing.cover)} alt="" />{:else}<span><Upload size={18} /> {uploading ? 'Uploading…' : 'Cover image (16:9)'}</span>{/if}
-      </button>
-      <label>Title<input class="field" bind:value={editing.title} maxlength="80" /></label>
-      <label>Address<input class="field" bind:value={editing.url} placeholder="https://…" spellcheck="false" /></label>
-      <label>Description<textarea class="field" rows="2" bind:value={editing.description} maxlength="400"></textarea></label>
-      <label>Tags<input class="field" bind:value={editing.tags} placeholder="Racing, Multiplayer" /></label>
-      <div class="sw"><span>Featured at the top</span><Switch bind:checked={editing.featured} /></div>
+      <div class="dl">
+        <button class="cover" onclick={pickCover}>
+          {#if editing.cover}<img src={mediaUrl(editing.cover)} alt="" />{:else}<span><Upload size={16} /> {uploading ? 'Uploading…' : 'Cover'}</span>{/if}
+        </button>
+        <div class="fs">
+          <input class="field" bind:value={editing.title} placeholder="Title" maxlength="80" />
+          <input class="field" bind:value={editing.url} placeholder="https://…" spellcheck="false" />
+          <input class="field" bind:value={editing.tags} placeholder="Tags" />
+        </div>
+      </div>
       <div class="acts">
         {#if editing.id}<button class="btn danger" onclick={() => remove(editing)}><Trash2 size={14} /> Remove</button>{/if}
         <span class="grow"></span>
@@ -230,80 +199,71 @@
     inset: 0;
     overflow-y: auto;
   }
-  .inner {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 24px 28px 60px;
-  }
   .hero {
     position: relative;
-    height: 340px;
-    margin-bottom: 30px;
-    border-radius: 24px;
+    height: min(56vh, 520px);
     overflow: hidden;
-    border: 1px solid var(--line);
     isolation: isolate;
   }
   .hbg {
     position: absolute;
     inset: 0;
-    z-index: -2;
-  }
-  .hbg :global(.cv),
-  .hbg :global(.gen) {
     width: 100%;
     height: 100%;
-    transform: scale(1.04);
-    animation: drift 16s ease-in-out infinite alternate;
+    object-fit: cover;
+    z-index: -2;
+    animation: drift 18s ease-in-out infinite alternate;
   }
   @keyframes drift {
+    from {
+      transform: scale(1.02);
+    }
     to {
-      transform: scale(1.1) translate(-1%, -1%);
+      transform: scale(1.08) translate(-1%, -1%);
     }
   }
   .hshade {
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, rgba(8, 9, 14, 0.92) 0%, rgba(8, 9, 14, 0.6) 45%, transparent 80%);
+    background:
+      linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 30%, transparent 65%),
+      linear-gradient(90deg, color-mix(in srgb, var(--bg) 85%, transparent) 0%, transparent 60%);
   }
   .hc {
     position: absolute;
-    left: 36px;
-    bottom: 32px;
-    max-width: 440px;
+    left: 48px;
+    bottom: 56px;
+    max-width: 420px;
   }
-  .kick {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .hc h1 {
-    margin: 6px 0 6px;
-    font-size: 40px;
-    font-weight: 750;
-    letter-spacing: -0.025em;
-    color: #fff;
+  .logo {
+    display: block;
+    max-width: 340px;
+    max-height: 130px;
+    object-fit: contain;
+    object-position: left bottom;
+    /* Every logo in white, so dark ones show on the banner and they all match. */
+    filter: brightness(0) invert(1) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.5));
   }
   .hc p {
-    margin: 0 0 18px;
-    color: rgba(255, 255, 255, 0.72);
+    margin: 16px 0 20px;
+    color: color-mix(in srgb, var(--text) 80%, transparent);
+    line-height: 1.5;
   }
   .ha {
     display: flex;
-    gap: 8px;
+    align-items: center;
+    gap: 16px;
   }
   .playb {
     display: flex;
     align-items: center;
     gap: 8px;
     height: 44px;
-    padding: 0 24px;
+    padding: 0 26px;
     border-radius: 14px;
-    background: #fff;
-    color: #0c0d12;
+    background: var(--text);
+    color: var(--bg);
     font-weight: 650;
     font-size: 15px;
     transition: transform 260ms var(--spring);
@@ -314,430 +274,302 @@
   .playb:active {
     transform: scale(0.96);
   }
-  .ghost {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.12);
-    color: #fff;
-    backdrop-filter: blur(10px);
-  }
-  .ghost.on {
-    color: var(--text);
+  .hm {
+    color: var(--muted);
+    font-size: 13px;
   }
   .pips {
+    position: absolute;
+    right: 40px;
+    bottom: 40px;
     display: flex;
     gap: 6px;
-    margin-top: 18px;
   }
   .pips button {
-    width: 18px;
-    height: 4px;
+    width: 16px;
+    height: 3px;
     border-radius: 99px;
-    background: rgba(255, 255, 255, 0.25);
+    background: color-mix(in srgb, var(--text) 25%, transparent);
     transition:
-      width 300ms var(--glide),
+      width 360ms var(--glide),
       background 200ms;
   }
   .pips button.on {
-    width: 34px;
-    background: #fff;
-  }
-  h4 {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    margin: 0 0 12px;
-    font-size: 13px;
-    font-weight: 650;
-    color: var(--muted);
-  }
-  .row {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 28px;
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-  .mini {
-    flex: none;
-    width: 170px;
-    text-align: left;
-    color: var(--muted);
-    font-size: 12.5px;
-  }
-  .mc {
-    height: 96px;
-    margin-bottom: 7px;
-    border-radius: 14px;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    transition: transform 300ms var(--spring);
-  }
-  .mini:hover .mc {
-    transform: translateY(-3px);
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .tags {
-    flex: 1;
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-  .tags button {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    height: 32px;
-    padding: 0 13px;
-    border-radius: 99px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-weight: 500;
-    transition:
-      background var(--t-fast),
-      color var(--t-fast);
-  }
-  .tags button.on {
+    width: 32px;
     background: var(--text);
-    color: var(--bg);
   }
-  .srch {
+  .body {
+    padding: 8px 48px 60px;
+  }
+  h3 {
+    margin: 28px 0 14px;
+    font-size: 15px;
+    font-weight: 650;
+  }
+  .more {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .add {
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 220px;
-    height: 36px;
-    padding: 0 12px;
-    border-radius: 11px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--faint);
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
   }
-  .srch input {
-    flex: 1;
-    min-width: 0;
-    background: none;
-    border: 0;
-    outline: none;
+  .add:hover {
     color: var(--text);
   }
+  .row,
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 18px;
+  }
+  .row {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
   .card {
     position: relative;
-    animation: rise 460ms var(--ease) both;
-    animation-delay: calc(var(--i) * 30ms);
+    min-width: 0;
+    animation: rise 520ms var(--ease) both;
+    animation-delay: calc(var(--i) * 35ms);
   }
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(12px);
+      transform: translateY(14px);
     }
   }
-  .cbtn {
+  .cv {
+    position: relative;
     display: block;
     width: 100%;
-    text-align: left;
-  }
-  .art {
-    position: relative;
-    aspect-ratio: 16 / 9;
-    border-radius: 18px;
+    aspect-ratio: 2 / 3;
+    border-radius: 14px;
     overflow: hidden;
-    border: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 14px 30px -18px rgba(0, 0, 0, 0.8);
     transition:
-      transform 340ms var(--spring),
-      box-shadow 300ms;
+      transform 420ms var(--spring),
+      box-shadow 420ms var(--ease);
   }
-  .cbtn:hover .art {
-    transform: translateY(-4px);
-    box-shadow: 0 22px 40px -22px rgba(0, 0, 0, 0.8);
+  .cv img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 600ms var(--ease);
   }
-  .hov {
+  .cv:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 26px 44px -20px rgba(0, 0, 0, 0.9);
+  }
+  .cv:hover img {
+    transform: scale(1.04);
+  }
+  .cv:active {
+    transform: scale(0.97);
+  }
+  .shade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent 50%);
+    opacity: 0;
+    transition: opacity 300ms var(--ease);
+  }
+  .pl {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    margin: -25px 0 0 -25px;
+    border-radius: 50%;
+    background: var(--text);
+    color: var(--bg);
+    opacity: 0;
+    transform: scale(0.7);
+    transition:
+      opacity 260ms var(--ease),
+      transform 360ms var(--spring);
+  }
+  .cv:hover .shade,
+  .cv:hover .pl {
+    opacity: 1;
+  }
+  .cv:hover .pl {
+    transform: none;
+  }
+  .ext {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+  }
+  .blank {
     position: absolute;
     inset: 0;
     display: grid;
     place-items: center;
-    background: rgba(0, 0, 0, 0.35);
-    opacity: 0;
-    transition: opacity 220ms;
+    padding: 14px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 16px;
   }
-  .pl {
-    display: grid;
-    place-items: center;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: #fff;
-    color: #0c0d12;
-    transform: scale(0.8);
-    transition: transform 300ms var(--spring);
-  }
-  .cbtn:hover .hov {
-    opacity: 1;
-  }
-  .cbtn:hover .pl {
-    transform: none;
-  }
-  .meta {
-    display: flex;
-    flex-direction: column;
-    padding: 9px 2px 0;
-  }
-  .meta b {
-    font-weight: 600;
-  }
-  .meta span {
-    font-size: 12px;
-    color: var(--faint);
-  }
-  .heart,
-  .edit {
+  .heart {
     position: absolute;
     top: 10px;
+    right: 10px;
     display: grid;
     place-items: center;
     width: 30px;
     height: 30px;
-    border-radius: 10px;
-    background: rgba(10, 10, 16, 0.55);
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.5);
     color: #fff;
     backdrop-filter: blur(8px);
     opacity: 0;
     transition:
-      opacity var(--t-fast),
+      opacity 200ms,
       transform 260ms var(--spring);
   }
-  .heart {
-    right: 10px;
-  }
-  .edit {
-    right: 46px;
-  }
   .card:hover .heart,
-  .card:hover .edit,
   .heart.on {
     opacity: 1;
-  }
-  .heart.on {
-    color: var(--text);
   }
   .heart:active {
     transform: scale(0.85);
   }
-  .empty {
-    grid-column: 1 / -1;
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    padding: 50px 0;
-    color: var(--faint);
-  }
-  .empty p {
-    margin: 0;
-  }
-  .cv {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  /* A title card for games without a cover: monochrome, with the game's own icon. */
-  .gen {
-    position: relative;
-    width: 100%;
-    height: 100%;
+  .ti {
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
-    gap: 10px;
-    padding: 18px;
-    background:
-      radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--text) 9%, transparent), transparent 60%),
-      repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 3%, transparent) 0 1px, transparent 1px 14px),
-      var(--surface2);
+    padding: 10px 2px 0;
+    min-width: 0;
   }
-  .gen.big {
-    padding: 36px 40px;
-    justify-content: center;
-    align-items: flex-end;
+  .ti b {
+    font-weight: 600;
+    font-size: 13.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .gen .fav {
-    display: grid;
-    place-items: center;
-    width: 46px;
-    height: 46px;
-    border-radius: 14px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .gen.big .fav {
-    width: 84px;
-    height: 84px;
-    border-radius: 24px;
-  }
-  .gt {
-    font-size: 17px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: var(--text);
-  }
-  .gen.big .gt {
-    display: none;
+  .ti span {
+    font-size: 12px;
+    color: var(--faint);
   }
   .player {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
     background: #000;
-  }
-  .pb {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 46px;
-    flex: none;
-    padding: 0 10px 0 8px;
-    background: var(--bg);
-    border-bottom: 1px solid var(--line);
-  }
-  .back {
-    display: flex;
-    align-items: center;
-    gap: 3px;
-    height: 30px;
-    padding: 0 10px 0 6px;
-    border-radius: 9px;
-    color: var(--muted);
-    font-weight: 550;
-  }
-  .back:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-  .pt {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 600;
-  }
-  .grow {
-    flex: 1;
-  }
-  .icon-btn.on {
-    color: var(--text);
   }
   .stage {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    background: #000;
+    position: absolute;
+    inset: 0;
   }
   .loading {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .loading > :global(*:first-child) {
-    flex: 1;
-  }
-  .lt {
-    position: absolute;
-    left: 50%;
-    bottom: 40px;
-    translate: -50% 0;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 16px;
-    border-radius: 99px;
-    background: rgba(10, 10, 16, 0.6);
-    backdrop-filter: blur(10px);
-    color: #fff;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
   }
   .spin {
-    width: 14px;
-    height: 14px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.3);
-    border-top-color: #fff;
-    animation: spin 700ms linear infinite;
+    border: 2px solid color-mix(in srgb, var(--text) 20%, transparent);
+    border-top-color: var(--text);
+    animation: spin 800ms linear infinite;
   }
   @keyframes spin {
     to {
       transform: rotate(1turn);
     }
   }
+  .corner {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 6px;
+    opacity: 0.2;
+    transition: opacity 260ms var(--ease);
+  }
+  .corner:hover {
+    opacity: 1;
+  }
+  .corner button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 99px;
+    background: rgba(10, 10, 14, 0.7);
+    color: #fff;
+    backdrop-filter: blur(10px);
+    font-size: 12.5px;
+  }
   .dlg {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     padding: 22px;
   }
   .dlg h3 {
     margin: 0;
-    font-size: 17px;
+    font-size: 16px;
   }
-  .dlg label {
+  .dl {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--muted);
+    gap: 14px;
   }
-  .dlg .field {
-    height: auto;
-    min-height: 38px;
-    padding: 9px 11px;
-    border-radius: 10px;
-    color: var(--text);
-    font-weight: 450;
-    font-size: 13.5px;
-    resize: vertical;
-  }
-  .cover-pick {
-    aspect-ratio: 16 / 9;
-    border-radius: 14px;
+  .cover {
+    width: 110px;
+    aspect-ratio: 2 / 3;
+    flex: none;
+    border-radius: 12px;
     overflow: hidden;
     background: var(--surface2);
-    border: 1px dashed var(--line);
     color: var(--muted);
   }
-  .cover-pick span {
+  .cover span {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    font-size: 12px;
   }
-  .cover-pick img {
+  .cover img {
     width: 100%;
     height: 100%;
     object-fit: cover;
   }
-  .sw {
+  .fs {
+    flex: 1;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .fs .field {
+    height: 38px;
+    border-radius: 10px;
   }
   .acts {
     display: flex;
     gap: 8px;
+  }
+  .grow {
+    flex: 1;
   }
   .btn:disabled {
     opacity: 0.45;

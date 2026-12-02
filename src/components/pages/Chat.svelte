@@ -280,9 +280,9 @@
             {/if}
           </div>
         {/key}
-        {#if showMembers && current.kind !== 'dm'}
+        <div class="mwrap" class:shut={!showMembers || current.kind === 'dm'} inert={!showMembers || current.kind === 'dm'}>
           <Members {onuser} />
-        {/if}
+        </div>
       </div>
     {:else if chat.ready}
       <div class="empty" in:fade>
@@ -701,9 +701,32 @@
     display: flex;
     flex-direction: column;
   }
-  .body > :global(.members) {
+  /* The people panel opens and closes by width, so the conversation glides over instead of jumping. */
+  .mwrap {
     grid-row: 1;
     grid-column: 2;
+    width: 240px;
+    overflow: hidden;
+    border-left: 1px solid var(--line);
+    transition:
+      width 460ms var(--glide),
+      border-color 460ms var(--glide);
+  }
+  .mwrap > :global(.members) {
+    width: 240px;
+    height: 100%;
+    border-left: 0;
+    transition:
+      opacity 300ms var(--ease),
+      transform 460ms var(--glide);
+  }
+  .mwrap.shut {
+    width: 0;
+    border-color: transparent;
+  }
+  .mwrap.shut > :global(.members) {
+    opacity: 0;
+    transform: translateX(24px);
   }
   .hello {
     display: flex;

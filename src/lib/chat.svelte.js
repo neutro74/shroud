@@ -116,7 +116,7 @@ export function markRead(channel) {
   const items = chat.messages[channel]?.items;
   const last = items?.at(-1)?.id;
   if (!u && !last) return;
-  delete chat.unread[channel];
+  if (u) delete chat.unread[channel];
   api('POST', '/chat/read', { channel, last }).catch(() => {});
 }
 

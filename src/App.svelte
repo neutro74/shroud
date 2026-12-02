@@ -25,6 +25,7 @@
   import Announcement from './components/Announcement.svelte';
   import ShardMenu from './components/ShardMenu.svelte';
   import ShardView from './components/ShardView.svelte';
+  import { ORDER } from './lib/shards.js';
   import { account, checkSession } from './lib/account.svelte.js';
   import { startLive } from './lib/chat.svelte.js';
   import { watchUpdates } from './lib/updates.js';
@@ -110,7 +111,7 @@
   <Gate />
 {:else}
 <div class="desk" in:fade={{ duration: 420 }}>
-  <div class="window" class:away={ui.space !== 'browse'} inert={ui.space !== 'browse'} role="application">
+  <div class="window" class:away={ui.space !== 'browse'} style:--side={ORDER.indexOf(ui.space) > ORDER.indexOf('browse') ? -1 : 1} inert={ui.space !== 'browse'} role="application">
     {#if !sidebar}<TopBar />{/if}
     <Toolbar />
     {#if !sidebar}<BookmarksBar />{/if}
@@ -154,6 +155,7 @@
     z-index: 1;
     height: 100%;
     display: flex;
+    overflow: hidden;
   }
   .window {
     position: relative;
@@ -163,15 +165,13 @@
     flex-direction: column;
     overflow: hidden;
     transition:
-      opacity 280ms var(--ease),
-      transform 340ms var(--glide),
-      filter 280ms var(--ease);
+      transform 520ms cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 520ms cubic-bezier(0.65, 0, 0.35, 1);
   }
-  /* Another Shard is showing: the browser steps back but keeps running. */
+  /* Another Shard is showing: the browser slides aside (left or right of it) but keeps running. */
   .window.away {
-    opacity: 0;
-    transform: scale(0.985);
-    filter: blur(6px);
+    transform: translateX(calc(var(--side) * 100%)) scale(0.96);
+    opacity: 0.4;
     pointer-events: none;
   }
   /* Chrome sits above the page's frame colour (painted by the stage's shadow, see .stage). */

@@ -5,6 +5,7 @@
   import { cubicOut } from 'svelte/easing';
   import { settings, toast } from '../../lib/state.svelte.js';
   import { relayFetch } from '../../lib/engines.js';
+  import { api } from '../../lib/account.svelte.js';
   import Effect from '../profile/Effect.svelte';
   import { Search, Sun, Moon, Cloud, CloudSun, CloudMoon, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Wind, Droplets, Gauge, Eye, Sunrise, Sunset, Thermometer, Umbrella, Plus, X, MapPin, Star, LocateFixed } from '@lucide/svelte';
 
@@ -74,13 +75,30 @@
     if (isSaved) settings.weather.places = saved.filter((s) => !(s.lat === place.lat && s.lon === place.lon));
     else settings.weather.places = [...saved, $state.snapshot(place)];
   }
-  function locate() {
-    if (!navigator.geolocation) return toast('Location isn’t available here', { icon: 'alert' });
-    navigator.geolocation.getCurrentPosition(
-      (pos) => choose({ name: 'Your location', region: '', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) }),
-      () => toast('Location was blocked', { icon: 'alert' }),
-      { timeout: 10000 },
-    );
+  // The browser's location if it will share it; otherwise the Pi's rough guess from your connection.
+  let locating = $state(false);
+  async function locate() {
+    locating = true;
+    const fromIp = async () => {
+      try {
+        const g = await api('GET', '/geo');
+        choose({ name: g.name, region: g.region, lat: +g.lat.toFixed(3), lon: +g.lon.toFixed(3) });
+      } catch (e) {
+        toast('Couldn’t find your location. Search for your city instead.', { icon: 'alert' });
+      }
+    };
+    try {
+      if (!navigator.geolocation) return await fromIp();
+      await new Promise((resolve) =>
+        navigator.geolocation.getCurrentPosition(
+          (pos) => (choose({ name: 'Your location', region: '', lat: +pos.coords.latitude.toFixed(3), lon: +pos.coords.longitude.toFixed(3) }), resolve()),
+          () => fromIp().then(resolve),
+          { timeout: 8000, maximumAge: 600_000 },
+        ),
+      );
+    } finally {
+      locating = false;
+    }
   }
 
   /* ----- display ----- */
@@ -145,7 +163,7 @@
       <div class="search">
         <Search size={16} />
         <input bind:value={q} placeholder="Search for a city" />
-        <button class="loc" onclick={locate} aria-label="Use my location"><LocateFixed size={16} /></button>
+        <button class="loc" class:busy={locating} onclick={locate} aria-label="Use my location" title="Use my location"><LocateFixed size={16} /></button>
         {#if results.length}
           <div class="drop" transition:fly={{ y: -6, duration: 180 }}>
             {#each results as p (p.lat + ',' + p.lon)}
@@ -309,6 +327,9 @@
   }
   .loc:hover {
     background: rgba(255, 255, 255, 0.15);
+  }
+  .loc.busy {
+    animation: spin 1s linear infinite;
   }
   .drop {
     position: absolute;

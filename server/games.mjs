@@ -1,7 +1,7 @@
-// The Games Shard's catalog. Admins add games by address (where the game is hosted) with a cover image;
-// everyone signed in can play them. A few well-made browser games from their own developers start it off.
+// Extra games for the Games Shard, beside the built-in GameBox and Garry's Web titles: admins add them by
+// address (where the game is hosted) with a cover image, and they play through the proxy.
 import { randomBytes } from 'node:crypto';
-import { sql, q, tx, audit } from './store.mjs';
+import { sql, q, audit } from './store.mjs';
 import { HttpError, mediaInfo } from './accounts.mjs';
 
 sql.exec(`
@@ -12,25 +12,8 @@ sql.exec(`
   );
 `);
 
-const SEED = [
-  ['Minecraft Classic', 'https://classic.minecraft.net/', 'The original 2009 creative mode, rebuilt for the browser by Mojang. Build with friends.', 'Sandbox,Multiplayer', 1],
-  ['Slow Roads', 'https://slowroads.io/', 'An endless, calm drive through landscapes that are made as you go.', 'Driving,Relaxing', 1],
-  ['PolyTrack', 'https://www.kodub.com/apps/polytrack', 'A low-poly racer with a track editor and tight time trials.', 'Racing', 0],
-  ['Krunker', 'https://krunker.io/', 'A fast, pixelated first-person shooter with quick matches.', 'Shooter,Multiplayer', 0],
-  ['Shell Shockers', 'https://shellshock.io/', 'An online shooter where everyone is an egg.', 'Shooter,Multiplayer', 0],
-  ['Smash Karts', 'https://smashkarts.io/', 'Kart battles with weapons, against other players.', 'Racing,Multiplayer', 0],
-  ['TETR.IO', 'https://tetr.io/', 'Competitive falling-block puzzles, solo or online.', 'Puzzle,Multiplayer', 0],
-  ['Little Alchemy 2', 'https://littlealchemy2.com/', 'Combine elements to discover hundreds of new ones.', 'Puzzle,Relaxing', 0],
-];
-if (!q('SELECT 1 FROM games LIMIT 1').get()) {
-  tx(() => {
-    SEED.forEach(([title, url, description, tags, featured], i) =>
-      q('INSERT INTO games (id, title, url, description, tags, featured, position, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-        'g_' + randomBytes(6).toString('base64url'), title, url, description, tags, featured, i, Date.now(),
-      ),
-    );
-  });
-}
+// Early versions started the catalog with some web games; the catalog is only what admins add.
+q('DELETE FROM games WHERE added_by IS NULL').run();
 
 const fail = (status, message) => {
   throw new HttpError(status, message);
