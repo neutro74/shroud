@@ -9,6 +9,7 @@ import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { httpRelay, stats } from './http-relay.mjs';
 import { resolveKey, mediaInfo, makeInvite } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
+import { mirror } from './chat.mjs';
 import { serveArt } from './art.mjs';
 import { serveStream, serveDownload, servePic } from './youtube.mjs';
 import { MEDIA_DIR, DATA_DIR, q } from './store.mjs';
@@ -159,20 +160,34 @@ const server = http.createServer((req, res) => {
       const row = linked(who[1]);
       return void reply(200, row ? { linked: true, verified: !!row.verified, username: row.username, display: row.display } : { linked: false });
     }
+    const readJson = async (max) => {
+      let raw = '';
+      for await (const c of req) if ((raw += c).length > max) return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    };
     // A new access token, made for a Veil admin whose Discord is verified as theirs.
     if (url.pathname === '/wisp/internal/invite' && req.method === 'POST') return void (async () => {
-      let raw = '';
-      for await (const c of req) if ((raw += c).length > 4096) return void res.writeHead(413).end();
-      let body;
-      try {
-        body = JSON.parse(raw);
-      } catch {
-        return void reply(400, { error: 'bad request' });
-      }
+      const body = await readJson(4096);
+      if (!body) return void reply(400, { error: 'bad request' });
       const row = /^\d{5,25}$/.test(String(body.discord)) ? linked(body.discord) : null;
       if (!row?.verified || row.role !== 'admin') return void reply(403, { error: 'not a Veil admin' });
       const inv = makeInvite({ role: 'member', maxUses: body.uses, expiresDays: body.days, note: body.note, by: row.id, via: 'from Discord' });
       reply(200, { code: inv.code, uses: inv.max_uses, expires: inv.expires, by: row.username });
+    })().catch(() => res.headersSent || res.writeHead(500).end());
+    // A post, edit or delete in a Discord channel that Veil's chat mirrors (chat.mjs mirror()).
+    if (url.pathname === '/wisp/internal/mirror' && req.method === 'POST') return void (async () => {
+      const body = await readJson(64 * 1024);
+      if (!body) return void reply(400, { error: 'bad request' });
+      const row = body.discord && /^\d{5,25}$/.test(String(body.discord)) ? linked(body.discord) : null;
+      try {
+        reply(200, mirror({ ...body, author: row?.verified ? row.id : null }));
+      } catch (e) {
+        reply(e.status ?? 500, { error: e.message });
+      }
     })().catch(() => res.headersSent || res.writeHead(500).end());
     return void res.writeHead(404).end();
   }

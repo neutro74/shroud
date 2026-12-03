@@ -16,8 +16,10 @@
   import { SmilePlus, Reply, Pencil, Trash2, Pin, CornerUpRight, LogIn, Play } from '@lucide/svelte';
 
   let { m, grouped = false, canModerate = false, onreply, onuser, highlight = false } = $props();
-  const author = $derived(userOf(m.author));
+  // A message copied from Discord whose author has no linked Veil account carries only their Discord name.
+  const author = $derived(userOf(m.author) ?? (m.source ? { id: 'ext:' + m.source.name, display: m.source.name, profile: {} } : null));
   const mine = $derived(m.author === account.user?.id);
+  const openAuthor = (e) => (m.author || !m.source) && onuser?.(author, e);
   // YouTube links play in the YouTube app: a card with the picture under the message.
   const videos = $derived([...new Set([...(m.body ?? '').matchAll(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^ ]*&)?v=|shorts\/))([\w-]{11})/g)].map((x) => x[1]))].slice(0, 3));
   const watch = (id) => (goShard('apps'), openVideo(id));
@@ -63,7 +65,7 @@
 {#if m.kind === 'join'}
   <div class="sys" in:fly={{ y: 6, duration: 240 }}>
     <LogIn size={14} />
-    <button class="who" onclick={(e) => onuser?.(author, e)}>{author?.display ?? 'Someone'}</button> joined.
+    <button class="who" onclick={(e) => openAuthor(e)}>{author?.display ?? 'Someone'}</button> joined.
     <span class="t">{day(m.created)}</span>
   </div>
 {:else}
@@ -85,13 +87,14 @@
         {#if grouped && !m.reply}
           <span class="ht">{time(m.created)}</span>
         {:else}
-          <button class="avb" onclick={(e) => onuser?.(author, e)}><Avatar user={author} size={38} /></button>
+          <button class="avb" onclick={(e) => openAuthor(e)}><Avatar user={author} size={38} /></button>
         {/if}
       </div>
       <div class="content">
         {#if !grouped || m.reply}
           <div class="head">
-            <button class="nb" onclick={(e) => onuser?.(author, e)}><Name user={author} size={14} /></button>
+            <button class="nb" onclick={(e) => openAuthor(e)}><Name user={author} size={14} /></button>
+            {#if m.source}<span class="src" use:tip={`Posted in ${m.source.from}`}>{m.source.from}</span>{/if}
             <span class="t">{day(m.created)}</span>
             {#if m.pinned}<span class="pin" use:tip={'Pinned'}><Pin size={11} /></span>{/if}
           </div>
@@ -272,6 +275,16 @@
   .t {
     font-size: 11.5px;
     color: var(--faint);
+  }
+  .src {
+    align-self: center;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--hover);
+    color: var(--muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
   .pin {
     color: var(--faint);

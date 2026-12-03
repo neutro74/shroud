@@ -47,6 +47,15 @@ sql.exec(`
   CREATE TABLE IF NOT EXISTS chat_reads (user TEXT NOT NULL, channel TEXT NOT NULL, last INTEGER NOT NULL, PRIMARY KEY (user, channel));
 `);
 
+// Messages copied from Discord's #announcements and #updates (mirror(), below): where each came from, so an
+// edit or delete there follows here and nothing is copied twice.
+for (const col of ['ext TEXT', 'source TEXT']) {
+  try {
+    sql.exec(`ALTER TABLE chat_messages ADD COLUMN ${col}`);
+  } catch {}
+}
+sql.exec('CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_ext ON chat_messages(ext) WHERE ext IS NOT NULL');
+
 const fail = (status, message) => {
   throw new HttpError(status, message);
 };
@@ -135,6 +144,7 @@ function messageOut(m) {
     kind: m.kind,
     pinned: !!m.pinned,
     reactions: reactionsOf(m.id),
+    source: m.source ? JSON.parse(m.source) : null,
   };
 }
 
@@ -158,7 +168,7 @@ function unreadFor(user, cids) {
   const out = {};
   for (const cid of cids) {
     const last = q('SELECT last FROM chat_reads WHERE user = ? AND channel = ?').get(user.id, cid)?.last ?? 0;
-    const n = q('SELECT count(*) n FROM (SELECT 1 FROM chat_messages WHERE channel = ? AND id > ? AND author != ? LIMIT 100)').get(cid, last, user.id).n;
+    const n = q('SELECT count(*) n FROM (SELECT 1 FROM chat_messages WHERE channel = ? AND id > ? AND author IS NOT ? LIMIT 100)').get(cid, last, user.id).n;
     if (!n) continue;
     const mention = !!q("SELECT 1 FROM chat_messages WHERE channel = ? AND id > ? AND mentions LIKE ? LIMIT 1").get(cid, last, `%,${user.id},%`);
     out[cid] = { n, mention, last };
@@ -314,6 +324,55 @@ if (!serverRow(MAIN)) {
     makeChannel(MAIN, 'voice', 'Lounge', 'Voice');
     makeChannel(MAIN, 'voice', 'Gaming', 'Voice');
   });
+}
+
+// Release notes and news from Discord's #updates land here.
+if (!q("SELECT 1 FROM chat_channels WHERE server = ? AND name = 'updates'").get(MAIN)) {
+  const ann = q("SELECT position, category FROM chat_channels WHERE server = ? AND name = 'announcements'").get(MAIN);
+  const cid = makeChannel(MAIN, 'announce', 'updates', ann?.category || 'Info', 'New versions of Veil and what changed.');
+  if (ann) {
+    q('UPDATE chat_channels SET position = position + 1 WHERE server = ? AND position > ? AND id != ?').run(MAIN, ann.position, cid);
+    q('UPDATE chat_channels SET position = ? WHERE id = ?').run(ann.position + 1, cid);
+  }
+}
+
+// A message posted, edited or deleted in one of Discord's channels that Veil mirrors (#announcements and
+// #updates; the bot sends them, server/index.mjs). `ext` is Discord's message id. The author is the Veil
+// account the Discord account is linked to when there is one, else just the Discord name.
+const MIRRORED = new Set(['announcements', 'updates']);
+export function mirror({ op, channel, ext, body, created, author, name: who }) {
+  if (!MIRRORED.has(channel) || !/^\d{5,25}$/.test(String(ext))) fail(400, 'Bad message.');
+  const pl = q("SELECT * FROM chat_channels WHERE server = ? AND name = ? AND kind = 'announce'").get(MAIN, channel);
+  if (!pl) fail(404, 'No such channel.');
+  const key = 'discord:' + ext;
+  const old = q('SELECT * FROM chat_messages WHERE ext = ?').get(key);
+  const clean = text(body, 4000).trim();
+  if (op === 'delete' || (old && !clean)) {
+    if (!old) return { ok: true };
+    q('DELETE FROM chat_messages WHERE id = ?').run(old.id);
+    emit(audience(pl), 'message.delete', { id: old.id, channel: old.channel });
+    return { ok: true };
+  }
+  if (!clean) return { ok: true };
+  if (old) {
+    if (old.body === clean) return { ok: true, id: old.id };
+    q('UPDATE chat_messages SET body = ?, edited = ? WHERE id = ?').run(clean, Date.now(), old.id);
+    emit(audience(pl), 'message.edit', { message: messageOut(q('SELECT * FROM chat_messages WHERE id = ?').get(old.id)) });
+    return { ok: true, id: old.id };
+  }
+  if (op !== 'post') return { ok: true };
+  const user = author ? userRow(String(author)) : null;
+  const mid = nextId();
+  const at = Number(created) > 0 && Number(created) <= Date.now() ? Number(created) : Date.now();
+  tx(() => {
+    q('INSERT INTO chat_messages (id, channel, author, body, created, kind, ext, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
+      mid, pl.id, user?.id ?? null, clean, at, 'msg', key, JSON.stringify({ from: 'Discord', name: name(who, 40) || 'Discord' }),
+    );
+    q('UPDATE chat_channels SET last_id = ? WHERE id = ?').run(mid, pl.id);
+  });
+  const msg = messageOut(q('SELECT * FROM chat_messages WHERE id = ?').get(mid));
+  emit(audience(pl), 'message', { message: msg, server: MAIN, forum: null, mentions: [], users: usersOut([user?.id]) });
+  return { ok: true, id: mid };
 }
 
 // Shroud became Veil.

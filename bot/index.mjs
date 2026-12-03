@@ -29,6 +29,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { panels, FAQ, COLOR, GITHUB, LINK } from './panels.mjs';
 import { asks } from './answers.mjs';
+import { mirrorTo } from './mirror.mjs';
 const VEIL_LINK = process.env.VEIL_LINK || LINK;
 
 const { DISCORD_TOKEN, GUILD_ID, BOT_KEY = '' } = process.env;
@@ -277,6 +278,23 @@ async function veilLookup(discordId) {
     return null;
   }
 }
+
+// Sends a post, edit or delete from #announcements or #updates to Veil's chat (mirror.mjs).
+async function toVeil(payload) {
+  if (!BOT_KEY) return;
+  try {
+    const r = await fetch(`${VEIL_URL}/wisp/internal/mirror`, {
+      method: 'POST',
+      headers: { 'x-bot-key': BOT_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) console.error('mirror', payload.op, payload.ext, r.status, await r.text().catch(() => ''));
+  } catch (e) {
+    console.error('mirror', payload.op, payload.ext, e.message);
+  }
+}
+let mirror = null;
 
 const handlers = {
   async help(i) {
@@ -658,6 +676,7 @@ function mayAnswer(m) {
 }
 
 client.on(Events.MessageCreate, async (m) => {
+  if (m.guildId === GUILD_ID) mirror?.created(m);
   if (m.guildId !== GUILD_ID || m.author.bot || !m.content) return;
   // A forum post's first message is answered with the post itself (ThreadCreate below).
   if (m.channel.isThread() && m.id === m.channelId) return;
@@ -677,6 +696,8 @@ client.once(Events.ClientReady, async () => {
   // Join messages come from the bot (below), not Discord.
   await guild.setSystemChannelFlags(new SystemChannelFlagsBitField([SystemChannelFlagsBitField.Flags.SuppressJoinNotifications, SystemChannelFlagsBitField.Flags.SuppressJoinNotificationReplies])).catch(() => {});
   await syncPanels();
+  mirror = mirrorTo(toVeil, guild);
+  await mirror.catchUp();
   await checkRelease();
   setInterval(checkRelease, 60_000);
   console.log(`veil-bot ready as ${client.user.tag} in ${guild.name}`);
@@ -711,6 +732,8 @@ client.on(Events.GuildMemberAdd, async (m) => {
 client.on(Events.GuildMemberRemove, (m) => m.guild.id === GUILD_ID && log('Left', `${m.user.username} (<@${m.id}>)`));
 client.on(Events.GuildBanAdd, (b) => b.guild.id === GUILD_ID && log('Banned', `${b.user.username} (<@${b.user.id}>)${b.reason ? `: ${b.reason}` : ''}`));
 
+client.on(Events.MessageDelete, (m) => m.guildId === GUILD_ID && mirror?.deleted(m));
+client.on(Events.MessageUpdate, (_, m) => m.guildId === GUILD_ID && mirror?.edited(m));
 client.on(Events.MessageDelete, (m) => {
   if (m.guildId !== GUILD_ID || m.author?.bot || !m.content) return;
   if (m.channel?.name === 'mod-log') return;

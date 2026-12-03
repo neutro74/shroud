@@ -69,7 +69,7 @@
 
   const grouped = (m, i) => {
     const p = items[i - 1];
-    return !!p && p.kind === 'msg' && m.kind === 'msg' && p.author === m.author && m.created - p.created < 5 * 60_000 && !m.reply;
+    return !!p && p.kind === 'msg' && m.kind === 'msg' && p.author === m.author && p.source?.name === m.source?.name && m.created - p.created < 5 * 60_000 && !m.reply;
   };
   const newDay = (m, i) => {
     const p = items[i - 1];
