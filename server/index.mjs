@@ -7,9 +7,19 @@ import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { httpRelay, stats } from './http-relay.mjs';
-import { resolveKey, mediaInfo, makeInvite } from './accounts.mjs';
+import { resolveKey, mediaInfo, makeInvite, saveMedia, MAX_MEDIA } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
-import { mirror } from './chat.mjs';
+import { mirror, mirroredMedia } from './chat.mjs';
+
+// A picture or clip of a mirrored Discord post, from Discord's own hosts only, into the media store: its id.
+async function discordMedia(url) {
+  const u = new URL(url);
+  if (u.protocol !== 'https:' || !/^(cdn\.discordapp\.com|media\.discordapp\.net)$/.test(u.hostname)) return null;
+  const r = await fetch(u, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok || Number(r.headers.get('content-length') || 0) > MAX_MEDIA) return null;
+  const buf = Buffer.from(await r.arrayBuffer());
+  return buf.length <= MAX_MEDIA ? saveMedia(null, buf).id : null;
+}
 import { onNetPolicy } from './netpolicy.mjs';
 import { serveArt } from './art.mjs';
 import { serveStream, serveDownload, servePic } from './youtube.mjs';
@@ -216,8 +226,13 @@ const server = http.createServer((req, res) => {
       const body = await readJson(64 * 1024);
       if (!body) return void reply(400, { error: 'bad request' });
       const row = body.discord && /^\d{5,25}$/.test(String(body.discord)) ? linked(body.discord) : null;
+      // Its pictures, copied here from Discord's CDN once (its links expire).
+      let files = [];
+      if (body.op !== 'delete' && Array.isArray(body.media) && body.media.length && !mirroredMedia(String(body.ext))) {
+        files = (await Promise.all(body.media.slice(0, 10).map((u) => discordMedia(String(u)).catch(() => null)))).filter(Boolean);
+      }
       try {
-        reply(200, mirror({ ...body, author: row?.verified ? row.id : null }));
+        reply(200, mirror({ ...body, files, author: row?.verified ? row.id : null }));
       } catch (e) {
         reply(e.status ?? 500, { error: e.message });
       }

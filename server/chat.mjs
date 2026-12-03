@@ -336,27 +336,37 @@ if (!q("SELECT 1 FROM chat_channels WHERE server = ? AND name = 'updates'").get(
   }
 }
 
+// Whether the mirrored message with Discord's id `ext` has its pictures already (so they are fetched once).
+export function mirroredMedia(ext) {
+  const m = q('SELECT files FROM chat_messages WHERE ext = ?').get('discord:' + ext);
+  return !!m && JSON.parse(m.files || '[]').length > 0;
+}
+
 // A message posted, edited or deleted in one of Discord's channels that Veil mirrors (#announcements and
 // #updates; the bot sends them, server/index.mjs). `ext` is Discord's message id. The author is the Veil
 // account the Discord account is linked to when there is one, else just the Discord name.
 const MIRRORED = new Set(['announcements', 'updates']);
-export function mirror({ op, channel, ext, body, created, author, name: who }) {
+export function mirror({ op, channel, ext, body, created, author, name: who, files = [] }) {
   if (!MIRRORED.has(channel) || !/^\d{5,25}$/.test(String(ext))) fail(400, 'Bad message.');
   const pl = q("SELECT * FROM chat_channels WHERE server = ? AND name = ? AND kind = 'announce'").get(MAIN, channel);
   if (!pl) fail(404, 'No such channel.');
   const key = 'discord:' + ext;
   const old = q('SELECT * FROM chat_messages WHERE ext = ?').get(key);
   const clean = text(body, 4000).trim();
-  if (op === 'delete' || (old && !clean)) {
+  const media = (Array.isArray(files) ? files : []).map((id) => mediaInfo(String(id))).filter(Boolean).map((m) => ({ id: m.id, type: m.type, size: m.size }));
+  const had = old ? JSON.parse(old.files || '[]') : [];
+  if (op === 'delete' || (old && !clean && !had.length && !media.length)) {
     if (!old) return { ok: true };
     q('DELETE FROM chat_messages WHERE id = ?').run(old.id);
     emit(audience(pl), 'message.delete', { id: old.id, channel: old.channel });
     return { ok: true };
   }
-  if (!clean) return { ok: true };
+  if (!clean && !media.length && !had.length) return { ok: true };
   if (old) {
-    if (old.body === clean) return { ok: true, id: old.id };
-    q('UPDATE chat_messages SET body = ?, edited = ? WHERE id = ?').run(clean, Date.now(), old.id);
+    // Pictures come once (mirroredMedia()): an edit that only brings them is not an edit.
+    if (!had.length && media.length) q('UPDATE chat_messages SET files = ? WHERE id = ?').run(JSON.stringify(media), old.id);
+    else if (old.body === clean) return { ok: true, id: old.id };
+    if (old.body !== clean) q('UPDATE chat_messages SET body = ?, edited = ? WHERE id = ?').run(clean, Date.now(), old.id);
     emit(audience(pl), 'message.edit', { message: messageOut(q('SELECT * FROM chat_messages WHERE id = ?').get(old.id)) });
     return { ok: true, id: old.id };
   }
@@ -365,8 +375,8 @@ export function mirror({ op, channel, ext, body, created, author, name: who }) {
   const mid = nextId();
   const at = Number(created) > 0 && Number(created) <= Date.now() ? Number(created) : Date.now();
   tx(() => {
-    q('INSERT INTO chat_messages (id, channel, author, body, created, kind, ext, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      mid, pl.id, user?.id ?? null, clean, at, 'msg', key, JSON.stringify({ from: 'Discord', name: name(who, 40) || 'Discord' }),
+    q('INSERT INTO chat_messages (id, channel, author, body, files, created, kind, ext, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      mid, pl.id, user?.id ?? null, clean, JSON.stringify(media), at, 'msg', key, JSON.stringify({ from: 'Discord', name: name(who, 40) || 'Discord' }),
     );
     q('UPDATE chat_channels SET last_id = ? WHERE id = ?').run(mid, pl.id);
   });

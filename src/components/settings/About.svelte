@@ -6,6 +6,7 @@
   import Brand from '../profile/Brand.svelte';
   import { account } from '../../lib/account.svelte.js';
   import { newTab } from '../../lib/tabs.svelte.js';
+  import { openOutside, opensOutside } from '../../lib/url.js';
   import { go } from '../../lib/shards.js';
   import { toast } from '../../lib/state.svelte.js';
   import { ArrowUpRight, Link, Copy } from '@lucide/svelte';
@@ -15,8 +16,8 @@
   const LINK = 'https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html';
   const copy = () => navigator.clipboard.writeText(LINK).then(() => toast('Link copied', { icon: 'check' }));
   const discord = $derived(account.links?.discord || null);
-  // Opened as a Veil tab, so it goes through the proxy like everything else.
-  const open = (url) => (newTab(url), go('browse'));
+  // Discord and GitHub open in the browser itself; anything else as a Veil tab.
+  const open = (url) => (opensOutside(url) ? openOutside(url) : (newTab(url), go('browse')));
 </script>
 
 <Group>

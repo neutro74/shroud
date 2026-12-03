@@ -65,3 +65,11 @@ export function searchQueryOf(url) {
   } catch {}
   return null;
 }
+
+// Links that open in the browser itself, not in Veil's: Discord and GitHub (Veil's community and its code), which
+// need their own sign-ins and apps.
+const OUTSIDE = /^https:\/\/((www\.|ptb\.|canary\.)?discord(app)?\.(com|gg)|discord\.gg|(www\.|gist\.)?github\.com)(\/|$)/i;
+export const opensOutside = (url) => OUTSIDE.test(String(url));
+export function openOutside(url) {
+  window.open(url, '_blank', 'noopener,noreferrer');
+}

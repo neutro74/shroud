@@ -142,7 +142,8 @@
     try {
       url = handle.decode(href);
     } catch {}
-    if (url) reportPage(tab.id, { url, title: title?.trim() || undefined });
+    // A path the engine can't decode comes back as text, not an address: it is not the page's.
+    if (url && /^https?:\/\/[^/]/i.test(url)) reportPage(tab.id, { url, title: title?.trim() || undefined });
     checkPainted();
     try {
       const ready = iframe.contentDocument?.readyState;

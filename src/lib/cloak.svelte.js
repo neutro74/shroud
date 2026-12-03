@@ -166,7 +166,8 @@ export function initCloak() {
         const p = currentPreset();
         apply(c.title || p?.title || 'Google', c.icon || (p ? presetIcon(p.id) : LOGO));
       } else {
-        const title = tab && !isInternal(tab.url) ? tab.title?.trim() || displayUrl(tab.url) : '';
+        // The page's title only while the Browser shows; elsewhere just Veil.
+        const title = ui.space === 'browse' && tab && !isInternal(tab.url) ? tab.title?.trim() || displayUrl(tab.url) : '';
         const t = title && title !== 'Veil' ? `${title} - Veil` : 'Veil';
         apply(t, LOGO);
       }

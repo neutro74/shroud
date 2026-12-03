@@ -7,6 +7,7 @@
   import { mediaUrl, account } from '../../lib/account.svelte.js';
   import { userOf, react, editMessage, deleteMessage, pinMessage } from '../../lib/chat.svelte.js';
   import { newTab } from '../../lib/tabs.svelte.js';
+  import { openOutside, opensOutside } from '../../lib/url.js';
   import { openVideo, thumb, pic, ytimg } from '../../lib/youtube.svelte.js';
   import { go as goShard } from '../../lib/shards.js';
   import { tip } from '../../lib/tooltip.js';
@@ -57,7 +58,8 @@
     const a = e.target.closest('a[data-link]');
     if (a) {
       e.preventDefault();
-      newTab(a.dataset.link);
+      if (opensOutside(a.dataset.link)) openOutside(a.dataset.link);
+      else newTab(a.dataset.link);
     }
   }
 </script>
@@ -130,7 +132,12 @@
         {#if m.files?.length}
           <div class="files">
             {#each m.files as f (f.id)}
-              <a href={mediaUrl(f.id)} target="_blank" rel="noreferrer" class="img"><img src={mediaUrl(f.id)} alt="" loading="lazy" /></a>
+              {#if f.type?.startsWith('video/')}
+                <!-- svelte-ignore a11y_media_has_caption -->
+                <video class="img" src={mediaUrl(f.id)} controls preload="metadata"></video>
+              {:else}
+                <a href={mediaUrl(f.id)} target="_blank" rel="noreferrer" class="img"><img src={mediaUrl(f.id)} alt="" loading="lazy" /></a>
+              {/if}
             {/each}
           </div>
         {/if}
@@ -384,6 +391,14 @@
   }
   .img:hover img {
     transform: scale(1.01);
+  }
+  video.img {
+    display: block;
+    max-width: min(380px, 100%);
+    max-height: 300px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #000;
   }
   .reacts {
     display: flex;

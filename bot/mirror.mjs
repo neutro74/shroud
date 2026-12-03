@@ -29,8 +29,18 @@ export function toText(m, guild) {
   }
   const links = (m.components ?? []).flatMap((row) => row.components ?? []).filter((b) => b.url && b.label);
   if (links.length) parts.push(links.map((b) => `[${b.label}](${b.url})`).join(' · '));
-  for (const a of m.attachments?.values() ?? []) parts.push(`[${a.name}](${a.url})`);
+  for (const a of m.attachments?.values() ?? []) if (!isMedia(a)) parts.push(`[${a.name}](${a.url})`);
   return parts.filter(Boolean).join('\n\n');
+}
+
+const isMedia = (a) => /^(image\/(png|jpeg|gif|webp)|video\/(mp4|webm))/.test(a.contentType ?? '');
+
+// The message's pictures and clips, which Veil's server copies (Discord's links expire, and school networks block
+// its CDN): attachments, then embeds' images.
+export function mediaOf(m) {
+  const urls = [...(m.attachments?.values() ?? [])].filter(isMedia).map((a) => a.url);
+  for (const e of m.embeds ?? []) if (e.image?.proxyURL || e.image?.url) urls.push(e.image.proxyURL || e.image.url);
+  return urls.slice(0, 10);
 }
 
 export function mirrorTo(send, guild) {
@@ -41,6 +51,7 @@ export function mirrorTo(send, guild) {
       channel: which(m.channel),
       ext: m.id,
       body: toText(m, guild),
+      media: mediaOf(m),
       created: m.createdTimestamp,
       discord: m.author?.id,
       name: m.member?.displayName ?? m.author?.displayName ?? m.author?.username,
