@@ -27,6 +27,7 @@ import {
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { panels, FAQ, COLOR, GITHUB, LINK } from './panels.mjs';
+import { asks } from './answers.mjs';
 const VEIL_LINK = process.env.VEIL_LINK || LINK;
 
 const { DISCORD_TOKEN, GUILD_ID, BOT_KEY = '' } = process.env;
@@ -607,6 +608,42 @@ async function onAccessForm(i) {
   return reply(i, 'Sent', "Thanks. An admin will look at it, and you'll get a DM with your token if it's a yes.");
 }
 
+/* ---------- answering "where is it" and "how do I get in" ---------- */
+function answer(member, q) {
+  const has = role('Veil User') && member?.roles.cache.has(role('Veil User').id);
+  const lines = [];
+  if (q.link) lines.push(`**Where Veil is:** use the **Open Veil** button below. That link always opens the newest version, so it's the one to bookmark. If it won't load, \`/status\` shows whether Veil is up.`);
+  if (q.access && !has) lines.push(`**Getting in:** an account needs an access token. Ask for one in ${ch('get-access')}: fill in the short form, and the bot DMs you a token once an admin approves it.`);
+  if (!lines.length) return null;
+  const row = new ActionRowBuilder();
+  if (q.link || has) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(VEIL_LINK));
+  if (q.access && !has && channel('get-access')) row.addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Request access').setURL(`https://discord.com/channels/${GUILD_ID}/${channel('get-access').id}`));
+  return { embeds: [embed(null, lines.join('\n\n'))], components: row.components.length ? [row] : [] };
+}
+
+// Not in staff channels, and not too often: once a minute per channel, once every ten minutes per person.
+const quiet = { channel: new Map(), user: new Map() };
+function mayAnswer(m) {
+  const now = Date.now();
+  const where = m.channel.isThread() ? m.channel.parent : m.channel;
+  if (!where || where.parent?.name === 'Staff' || where.name === 'Staff') return false;
+  if ((quiet.channel.get(m.channelId) ?? 0) > now || (quiet.user.get(m.author.id) ?? 0) > now) return false;
+  quiet.channel.set(m.channelId, now + 60_000);
+  quiet.user.set(m.author.id, now + 600_000);
+  return true;
+}
+
+client.on(Events.MessageCreate, async (m) => {
+  if (m.guildId !== GUILD_ID || m.author.bot || !m.content) return;
+  // A forum post's first message is answered with the post itself (ThreadCreate below).
+  if (m.channel.isThread() && m.id === m.channelId) return;
+  const q = asks(m.content);
+  if (!q.link && !q.access) return;
+  const body = answer(m.member, q);
+  if (!body || !mayAnswer(m)) return;
+  await m.reply({ ...body, allowedMentions: { repliedUser: false } }).catch(() => {});
+});
+
 /* ---------- events ---------- */
 client.once(Events.ClientReady, async () => {
   guild = await client.guilds.fetch(GUILD_ID);
@@ -674,7 +711,12 @@ client.on(Events.ThreadCreate, async (t, isNew) => {
     await start.react('👍').catch(() => {});
     await start.react('👎').catch(() => {});
   } else if (forum === 'help') {
-    await t.send({ embeds: [embed(null, "Someone will be along to help. `/faq` might already have the answer. When it's sorted, run `/solved` to close this.")] }).catch(() => {});
+    const owner = await t.guild.members.fetch(t.ownerId).catch(() => null);
+    const body = answer(owner, asks(`${t.name}\n${start?.content ?? ''}`.slice(0, 300)));
+    if (body) {
+      body.embeds[0].setFooter({ text: "If that answers it, run /solved to close this. If not, someone will be along to help." });
+      await t.send(body).catch(() => {});
+    } else await t.send({ embeds: [embed(null, "Someone will be along to help. `/faq` might already have the answer. When it's sorted, run `/solved` to close this.")] }).catch(() => {});
   } else if (forum === 'bugs') {
     await t.send({ embeds: [embed(null, "Thanks for reporting this. If you haven't already, add what you did, what you expected, what happened, and your browser. A screenshot helps a lot. Staff will mark it with `/solved` once it's fixed.")] }).catch(() => {});
   }

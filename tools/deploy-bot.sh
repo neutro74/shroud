@@ -10,7 +10,7 @@ GUILD=${GUILD_ID:-1577783904889475313}
 cd "$(dirname "$0")/.."
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/veil-bot.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
-cp bot/index.mjs bot/panels.mjs bot/package.json bot/package-lock.json deploy/veil-bot.service "$STAGE/"
+cp bot/*.mjs bot/package.json bot/package-lock.json deploy/veil-bot.service "$STAGE/"
 (cd "$STAGE" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
 # Only which messages it posted; versions seen by a local test copy mean nothing on the Pi.
 [ -f run/botdata/bot.json ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("lastVersion",None); d.pop("lastCommit",None); json.dump(d,open(sys.argv[2],"w"))' run/botdata/bot.json "$STAGE/seed.json"
