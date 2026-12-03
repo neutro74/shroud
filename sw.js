@@ -17,7 +17,7 @@ function load(...files) {
   }
   return true;
 }
-const hasUV = load('a/24c817c4fe.js', 'a/8e38843c0c.js', 'a/bdaf47b5db.js');
+const hasUV = load('a/24c817c4fe.js', 'a/73cd00aae9.js', 'a/bdaf47b5db.js');
 const hasScramjet = load('a/8053097259.js');
 
 // Ultraviolet starts its bare-mux client on construction, so it waits until a UV page is opened.
@@ -40,7 +40,19 @@ async function fromGitHub(path, type) {
 // App and engine files carry content-hash names, so once fetched they are served from this cache without
 // asking the network again. One cache per published copy; older copies' caches are dropped.
 const ASSET_CACHE = 'shroud-app:' + SCOPE;
-const IMMUTABLE = [SCOPE + 'a/', SCOPE + 'assets/'];
+const IMMUTABLE = [SCOPE + 'a/', SCOPE + 'assets/', SCOPE + 'vm/assets/'];
+
+// Virtual machines (vm/) run several CPUs on threads, which need shared memory, so their page is cross-origin
+// isolated: Document-Isolation-Policy isolates that document (and its workers) alone, inside Veil's page.
+// StaticDelivr can't send it, and Veil itself stays as it is (COOP/COEP would cut off its popups and frames).
+const VM = SCOPE + 'vm/';
+const DOCUMENT = new Set(['document', 'iframe', 'frame', 'worker', 'sharedworker']);
+function isolate(r) {
+  if (!r || r.type === 'opaque' || r.type === 'opaqueredirect' || r.status === 0) return r;
+  const headers = new Headers(r.headers);
+  headers.set('Document-Isolation-Policy', 'isolate-and-credentialless');
+  return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
+}
 
 async function cacheFirst(request, produce) {
   const cache = await caches.open(ASSET_CACHE);
@@ -80,6 +92,10 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin || !url.pathname.startsWith(SCOPE)) return;
   const type = RAW && BINARY[url.pathname.split('.').pop().toLowerCase()];
   const produce = type ? () => fromGitHub(url.pathname.slice(SCOPE.length), type) : () => fetch(event.request);
+  if (url.pathname.startsWith(VM) && (event.request.mode === 'navigate' || DOCUMENT.has(event.request.destination))) {
+    event.respondWith((IMMUTABLE.some((p) => url.pathname.startsWith(p)) ? cacheFirst(event.request, produce) : produce()).then(isolate));
+    return;
+  }
   if (IMMUTABLE.some((p) => url.pathname.startsWith(p))) event.respondWith(cacheFirst(event.request, produce));
   else if (type) event.respondWith(produce());
 });
