@@ -129,6 +129,39 @@ const server = http.createServer((req, res) => {
     }
     return void (yts[3] === 'download' ? serveDownload(yts[2], url.searchParams.get('q') ?? '720', req, res) : serveStream(yts[2], yts[3], req, res));
   }
+  // Virtual machines' disk images (DATA_DIR/vm): read in ranges, by anyone, as the pages fetch only the blocks they use.
+  // Content-addressed names, so cached for good.
+  const vmf = /^\/wisp\/vm\/([A-Za-z0-9_-]{1,64}\.erofs)$/.exec(url.pathname);
+  if (vmf && req.method === 'OPTIONS') {
+    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, HEAD', 'access-control-allow-headers': 'range, if-range, cache-control', 'access-control-max-age': '86400' });
+    return res.end();
+  }
+  if (vmf && (req.method === 'GET' || req.method === 'HEAD')) {
+    const file = join(DATA_DIR, 'vm', vmf[1]);
+    let size;
+    try {
+      size = statSync(file).size;
+    } catch {
+      res.writeHead(404, { 'access-control-allow-origin': '*' });
+      return res.end();
+    }
+    const head = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range, content-length, accept-ranges, etag', 'content-type': 'application/octet-stream', 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable', 'cross-origin-resource-policy': 'cross-origin', etag: `"${vmf[1]}"` };
+    const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start >= size || start > end) {
+        res.writeHead(416, { ...head, 'content-range': `bytes */${size}` });
+        return res.end();
+      }
+      res.writeHead(206, { ...head, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': end - start + 1 });
+      if (req.method === 'HEAD') return res.end();
+      return createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { ...head, 'content-length': size });
+    if (req.method === 'HEAD') return res.end();
+    return createReadStream(file).pipe(res);
+  }
   // Chat's Steam emoticons (server/emoticons, from tools/steam-emoticons.py): public, cached for a week.
   // …and the cloak's cover screenshots (server/covers, from tools/cloak-shots.mjs).
   const emo = /^\/wisp\/(emo|covers)\/([A-Za-z0-9_]{1,60}\.webp|index\.json)$/.exec(url.pathname);

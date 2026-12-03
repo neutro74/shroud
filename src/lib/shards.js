@@ -1,6 +1,6 @@
-// Veil's Shards: Home, Browser, Chat, Games, Apps and Settings, switched from the menu that slides up from
+// Veil's Shards: Home, Browser, Chat, Games, Apps and Virtual Machines, switched from the menu that slides up from
 // the bottom edge (ShardMenu.svelte). They are not tabs; the browser keeps running while another Shard shows.
-import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, Settings2, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft, NotebookPen, AlarmClock, Languages, Music2, Brush } from '@lucide/svelte';
+import { House, Globe, MessagesSquare, Gamepad2, LayoutGrid, MonitorCog, Sparkles, TvMinimalPlay, Calculator, CloudSun, SquareTerminal, PanelsTopLeft, NotebookPen, AlarmClock, Languages, Music2, Brush } from '@lucide/svelte';
 import DiscordGlyph from '../components/icons/DiscordGlyph.svelte';
 import { ui } from './state.svelte.js';
 
@@ -10,8 +10,10 @@ export const SHARDS = [
   { id: 'chat', label: 'Chat', icon: MessagesSquare, feature: 'chat' },
   { id: 'games', label: 'Games', icon: Gamepad2, feature: 'games' },
   { id: 'apps', label: 'Apps', icon: LayoutGrid },
-  { id: 'settings', label: 'Settings', icon: Settings2 },
+  { id: 'vms', label: 'Virtual Machines', icon: MonitorCog },
 ];
+// Settings is a Shard too, opened from the menu's gear, your picture, Ctrl+, or veil://settings rather than the grid.
+const ROUTABLE = [...SHARDS.map((s) => s.id), 'settings'];
 
 export const ORDER = SHARDS.map((s) => s.id);
 
@@ -44,7 +46,7 @@ export function goUrl(url) {
   const [name, ...rest] = url.replace(/^[a-z]+:\/\//, '').split('/');
   if (name === 'account') return openSettings(rest[0] || 'profile'), true;
   if (name === 'admin') return openSettings('admin-' + (rest[0] || 'overview')), true;
-  if (SHARDS.some((s) => s.id === name)) return go(name, { section: rest.join('/') }), true;
+  if (ROUTABLE.includes(name)) return go(name, { section: rest.join('/') }), true;
   if (APPS[name]) return openApp(name), true;
   return false;
 }

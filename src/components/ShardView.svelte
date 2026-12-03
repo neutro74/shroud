@@ -7,9 +7,10 @@
   import AppsShard from './shards/Apps.svelte';
   import GamesShard from './shards/Games.svelte';
   import SettingsShard from './shards/Settings.svelte';
+  import MachinesShard from './shards/Machines.svelte';
   import Chat from './pages/Chat.svelte';
 
-  const VIEWS = { home: HomeShard, chat: Chat, games: GamesShard, apps: AppsShard, settings: SettingsShard };
+  const VIEWS = { home: HomeShard, chat: Chat, games: GamesShard, apps: AppsShard, vms: MachinesShard, settings: SettingsShard };
   let seen = $state({});
   // Which one is showing trails ui.space by two frames, so a Shard built just now is first drawn hidden and then
   // fades in (otherwise it would appear at once, with nothing to fade from).

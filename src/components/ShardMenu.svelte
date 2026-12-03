@@ -14,7 +14,7 @@
   import Status from './profile/Status.svelte';
   import { slide } from 'svelte/transition';
   import { updateMe, logout } from '../lib/account.svelte.js';
-  import { Ghost, Sparkles, PhoneOff, X, ChevronUp, ChevronLeft, Palette, LogOut, Plus, Maximize, Minimize, Sun, Moon, Mic, MicOff } from '@lucide/svelte';
+  import { Ghost, Sparkles, PhoneOff, X, ChevronUp, ChevronLeft, Palette, LogOut, Plus, Maximize, Minimize, Sun, Moon, Mic, MicOff, Settings2 } from '@lucide/svelte';
   import { newTab } from '../lib/tabs.svelte.js';
   import { setMuted } from '../lib/voice.svelte.js';
   import { tip } from '../lib/tooltip.js';
@@ -187,6 +187,7 @@
             <button class="ib" class:lit={settings.cloak.enabled} use:tip={settings.cloak.enabled ? 'Cloak on' : 'Cloak off'} onclick={toggleCloak}><Ghost size={17} strokeWidth={1.7} /></button>
             <button class="ib" use:tip={full ? 'Leave full screen' : 'Full screen'} onclick={toggleFull}>{#if full}<Minimize size={17} strokeWidth={1.7} />{:else}<Maximize size={17} strokeWidth={1.7} />{/if}</button>
             <button class="ib" use:tip={dark ? 'Light theme' : 'Dark theme'} onclick={() => (settings.theme = dark ? 'light' : 'dark')}>{#if dark}<Sun size={17} strokeWidth={1.7} />{:else}<Moon size={17} strokeWidth={1.7} />{/if}</button>
+            <button class="ib" class:lit={ui.space === 'settings'} use:tip={{ label: 'Settings', keys: 'Ctrl+,' }} onclick={() => ((open = false), openSettings())}><Settings2 size={17} strokeWidth={1.7} /></button>
             <button class="ib bell" class:lit={center.open} use:tip={{ label: 'Notifications', keys: 'Alt+N' }} onclick={() => ((open = false), (center.open = true))}>
               <Bell size={17} strokeWidth={1.7} />
               {#if unreadNotes}<i class="nb" in:scale>{unreadNotes > 9 ? '9+' : unreadNotes}</i>{/if}
