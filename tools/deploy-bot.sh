@@ -12,7 +12,8 @@ STAGE=$(mktemp -d "${TMPDIR:-/tmp}/veil-bot.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 cp bot/index.mjs bot/panels.mjs bot/package.json bot/package-lock.json deploy/veil-bot.service "$STAGE/"
 (cd "$STAGE" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null)
-[ -f run/botdata/bot.json ] && cp run/botdata/bot.json "$STAGE/seed.json"
+# Only which messages it posted; versions seen by a local test copy mean nothing on the Pi.
+[ -f run/botdata/bot.json ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d.pop("lastVersion",None); d.pop("lastCommit",None); json.dump(d,open(sys.argv[2],"w"))' run/botdata/bot.json "$STAGE/seed.json"
 rsync -a --delete "$STAGE/" "$HOST:veil-bot-stage/"
 # The secrets go over ssh's input, straight into root-only files.
 { printf 'DISCORD_TOKEN=%s\nGUILD_ID=%s\nBOT_KEY=%s\n' "$(tr -d '[:space:]' < ~/discord-bot-token.txt)" "$GUILD" "$(cat ~/veil-bot-key.txt)"; } | ssh "$HOST" 'set -e
@@ -23,7 +24,7 @@ rsync -a --delete "$STAGE/" "$HOST:veil-bot-stage/"
   if ! sudo grep -q "^BOT_KEY=" /etc/shroud.env 2>/dev/null; then printf "BOT_KEY=%s\n" "$key" | sudo tee -a /etc/shroud.env >/dev/null; sudo systemctl restart shroud; fi
   sudo mkdir -p /opt/veil-bot /var/lib/veil-bot
   sudo rsync -a --delete --exclude seed.json --chown=root:root --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r ~/veil-bot-stage/ /opt/veil-bot/
-  if [ -f ~/veil-bot-stage/seed.json ] && [ ! -f /var/lib/veil-bot/bot.json ]; then sudo install -m 600 -o veilbot -g veilbot ~/veil-bot-stage/seed.json /var/lib/veil-bot/bot.json; fi
+  if [ -f ~/veil-bot-stage/seed.json ] && ! sudo test -f /var/lib/veil-bot/bot.json; then sudo install -m 600 -o veilbot -g veilbot ~/veil-bot-stage/seed.json /var/lib/veil-bot/bot.json; fi
   sudo chown -R veilbot:veilbot /var/lib/veil-bot
   sudo install -m 644 /opt/veil-bot/veil-bot.service /etc/systemd/system/veil-bot.service
   sudo systemctl daemon-reload
