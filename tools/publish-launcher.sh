@@ -15,7 +15,7 @@ git init -q -b launcher
 git config user.name "$(git -C ../.. config user.name)"
 git config user.email "$(git -C ../.. config user.email)"
 git add index.html
-git commit -q -m "Permanent link to the newest Shroud"
+git commit -q -m "Permanent link to the newest Veil"
 git tag go
 git remote add origin "$(git -C ../.. remote get-url origin)"
 git push -q -f origin launcher go
