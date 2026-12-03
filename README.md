@@ -73,7 +73,8 @@ The server needs a public HTTPS address on port 443. Any reverse proxy works; wi
 sudo tailscale funnel --bg --set-path /wisp http://127.0.0.1:8790/wisp
 ```
 
-`deploy/` has a systemd service for it, and `tools/release.sh` publishes the app to a CDN.
+`deploy/` has a systemd service for it, and `tools/release.sh` publishes the app to a CDN. `bot/` is the bot that runs
+the Discord server: release notes, roles, help and moderation.
 
 ## Brand
 

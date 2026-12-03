@@ -137,32 +137,40 @@ def animated_mark(c, shadow):
 write('mark-animated-white.svg', animated_mark(INK, '#000'))
 write('mark-animated-black.svg', animated_mark(PAPER, '#000'))
 
-# How Veil works, as a picture for the README: your browser, the Veil server, the web.
+# How Veil works, as a picture for the README: your browser, the Veil server, the web, and what each one sees.
+def card(x, y, w, h, icon, title, lines):
+    out = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="22" fill="#151518" stroke="#2a2a2f" stroke-width="1.5"/>'
+    out += icon(x + 28, y + 30)
+    d, tw, _ = text_path(title, 26, 650, -0.01)
+    out += f'<path d="{d}" fill="{INK}" transform="translate({x + 28} {y + 112})"/>'
+    for k, line in enumerate(lines):
+        d, _, _ = text_path(line, 17, 420, 0)
+        out += f'<path d="{d}" fill="#a1a1aa" transform="translate({x + 28} {y + 146 + k * 26})"/>'
+    return out
+
+def arrow(x1, x2, y, label):
+    out = f'<line x1="{x1}" y1="{y}" x2="{x2 - 10}" y2="{y}" stroke="#52525b" stroke-width="2" stroke-dasharray="1 7" stroke-linecap="round"/>'
+    out += f'<path d="M{x2 - 12} {y - 7} L{x2} {y} L{x2 - 12} {y + 7}" fill="none" stroke="#71717a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+    d, lw, _ = text_path(label, 15, 520, 0)
+    return out + f'<path d="{d}" fill="#a1a1aa" transform="translate({(x1 + x2) / 2 - lw / 2:.1f} {y - 16})"/>'
+
+ICON_VEIL = lambda x, y: f'<rect x="{x}" y="{y}" width="48" height="48" rx="13" fill="#232327"/>' + mark(INK, x + 8, y + 7, 1.0)
+ICON_SERVER = lambda x, y: (f'<rect x="{x}" y="{y}" width="48" height="48" rx="13" fill="#232327"/>'
+                           + ''.join(f'<rect x="{x + 11}" y="{y + 11 + k * 10}" width="26" height="7" rx="2" fill="none" stroke="{INK}" stroke-width="1.8"/><circle cx="{x + 32}" cy="{y + 14.5 + k * 10}" r="1.3" fill="{INK}"/>' for k in range(3)))
+ICON_WEB = lambda x, y: (f'<rect x="{x}" y="{y}" width="48" height="48" rx="13" fill="#232327"/>'
+                        f'<g fill="none" stroke="{INK}" stroke-width="1.8"><circle cx="{x + 24}" cy="{y + 24}" r="12"/><ellipse cx="{x + 24}" cy="{y + 24}" rx="5" ry="12"/><path d="M{x + 12} {y + 24}H{x + 36}"/></g>')
+
 def diagram():
-    W, H = 1280, 420
-    boxes = [
-        (50, 'Your browser', ['Veil app', 'Proxy engine', 'Encryption (TLS)']),
-        (490, 'Veil server', ['Relay', 'Accounts and chat', 'YouTube, music, assistant']),
-        (930, 'The web', ['The sites you visit']),
-    ]
-    bw, by, bh = 300, 90, 250
-    parts = [f'<rect width="{W}" height="{H}" rx="28" fill="#0b0b0c"/>']
-    for x, title, lines in boxes:
-        parts.append(f'<rect x="{x}" y="{by}" width="{bw}" height="{bh}" rx="22" fill="#18181b" stroke="#27272a" stroke-width="2"/>')
-        d, w, _ = text_path(title, 28, 650, -0.01)
-        parts.append(f'<path d="{d}" fill="{INK}" transform="translate({x + 28} {by + 58})"/>')
-        for i, line in enumerate(lines):
-            d, w, _ = text_path(line, 20, 420, 0)
-            parts.append(f'<circle cx="{x + 34}" cy="{by + 106 + i * 40 - 7}" r="3" fill="#71717a"/>')
-            parts.append(f'<path d="{d}" fill="#a1a1aa" transform="translate({x + 48} {by + 106 + i * 40})"/>')
-    # Arrows between the boxes, with what travels along them.
-    for x1, x2, label in ((350, 490, 'Encrypted'), (790, 930, 'Encrypted')):
-        y = by + bh / 2
-        parts.append(f'<line x1="{x1 + 16}" y1="{y}" x2="{x2 - 22}" y2="{y}" stroke="#52525b" stroke-width="2.5" stroke-dasharray="7 7"/>')
-        parts.append(f'<path d="M{x2 - 26} {y - 9} L{x2 - 14} {y} L{x2 - 26} {y + 9}" fill="none" stroke="#a1a1aa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>')
-        d, w, _ = text_path(label, 16, 500, 0)
-        parts.append(f'<path d="{d}" fill="#71717a" transform="translate({(x1 + x2) / 2 - w / 2} {y - 18})"/>')
-    d, w, _ = text_path('The server only moves encrypted traffic and sees which sites you reach, not what is on them.', 18, 420, 0)
-    parts.append(f'<path d="{d}" fill="#71717a" transform="translate({(W - w) / 2} {H - 26})"/>')
-    write('how-it-works.svg', svg(W, H, ''.join(parts)))
-diagram()
+    W, H = 1280, 330
+    cw, chh, y = 330, 210, 40
+    xs = [40, 475, 910]
+    body = f'<rect width="{W}" height="{H}" rx="28" fill="#0b0b0c"/>'
+    body += card(xs[0], y, cw, chh, ICON_VEIL, 'Your browser', ['Veil runs here, and so does', 'the encryption for every site.'])
+    body += card(xs[1], y, cw, chh, ICON_SERVER, 'Veil server', ['Relays traffic it can\'t read, and', 'keeps accounts, chat and sync.'])
+    body += card(xs[2], y, cw, chh, ICON_WEB, 'The web', ['Sites see the server,', 'never your network.'])
+    body += arrow(xs[0] + cw + 12, xs[1] - 12, y + chh / 2, 'Encrypted')
+    body += arrow(xs[1] + cw + 12, xs[2] - 12, y + chh / 2, 'Encrypted')
+    d, lw, _ = text_path('The server only moves encrypted traffic and sees which sites you reach, not what is on them.', 17, 420, 0)
+    body += f'<path d="{d}" fill="#71717a" transform="translate({(W - lw) / 2:.1f} {H - 34})"/>'
+    return svg(W, H, body)
+write('how-it-works.svg', diagram())

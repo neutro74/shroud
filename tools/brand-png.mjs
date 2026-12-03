@@ -27,6 +27,7 @@ await render('mark-white.svg', 256, 256, 2);
 await render('mark-black.svg', 256, 256, 2);
 await render('lockup-white.svg', 400, 100, 2);
 await render('lockup-black.svg', 400, 100, 2);
+await render('how-it-works.svg', 1280, 330, 2);
 
 // The animated mark as a GIF: frames on Veil's dark background, put together by ImageMagick.
 const tmp = join(B, '.frames');
