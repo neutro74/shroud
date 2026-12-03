@@ -1,1 +1,0 @@
-import"./sdk-Yj-5k4S-.js";var e=Object.freeze([`wss://wisp.unkernel.dev:6680/`]);export{e as t};
