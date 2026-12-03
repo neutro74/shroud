@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS = {
     { id: 'w7', type: 'notes', size: 's' },
   ],
   ai: { effort: 'low', browse: true, showThinking: true, memory: true, persona: { name: '', about: '', tone: 'default', custom: '' } },
-  search: { engine: 'google', suggestions: true },
+  search: { engine: 'duckduckgo', suggestions: true },
   home: { clock: true, seconds: false, h24: false, shortcuts: true, greeting: false },
   tabs: { restore: true, position: 'after', sleepMinutes: 30, closeConfirm: false },
   bookmarksBar: true,

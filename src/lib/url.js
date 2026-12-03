@@ -16,7 +16,7 @@ export const engineIcon = (id) => ENGINE_ICONS[`../assets/search/${id}.png`] ?? 
 const TLDISH = /^[^\s/?#]+\.[a-z]{2,}(:\d+)?([/?#].*)?$/i;
 
 // Turns what the user typed into a URL, or a search when it does not look like one.
-export function resolveInput(input, engine = 'google') {
+export function resolveInput(input, engine = 'duckduckgo') {
   const text = input.trim();
   if (!text) return null;
   if (/^shroud:\/\/[a-z]+(\/[^\s]*)?$/i.test(text)) return text.toLowerCase().startsWith('shroud://') ? 'shroud://' + text.slice(9) : text;
