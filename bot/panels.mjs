@@ -8,8 +8,8 @@ export const GITHUB = 'https://github.com/neutro74/veil';
 // The permanent link: always opens the newest version.
 export const LINK = 'https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html';
 
-// ch(name) gives a channel mention for a channel by its name.
-export function panels({ ch, role }) {
+// ch(name) gives a channel mention for a channel by its name, link(name) a link to it.
+export function panels({ ch, role, link }) {
   return [
     {
       key: 'welcome',
@@ -96,6 +96,29 @@ export function panels({ ch, role }) {
           .setDescription("Making a Veil account takes an access token. Click **Request access** and answer two quick questions. An admin will look at it, and if it's a yes, the bot DMs you a token, so keep your DMs open for this server.\n\nOnce you have one: open Veil, choose **Create account**, and enter it as the access token."),
       ],
       components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('access:request').setStyle(ButtonStyle.Primary).setLabel('Request access'))],
+    },
+    {
+      // A post pinned to the top of the help forum, locked so it stays tidy.
+      key: 'help-start',
+      forum: 'help',
+      title: 'Start here: where is Veil, and how do I get access?',
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Where is Veil, and how do I get access?')
+          .addFields(
+            { name: 'Where Veil is', value: "Use the **Open Veil** button below. That link always opens the newest version, so it's the one to bookmark. If it won't load, `/status` shows whether Veil is up." },
+            { name: 'Getting an account', value: `Accounts need an access token. Ask for one in ${ch('get-access')}: fill in the short form, and the bot DMs you a token once an admin approves it. Then open Veil, choose **Create account**, and enter the token.` },
+            { name: "Pages won't load on a school or work network", value: 'Open Settings, then Engine, and set the connection to **Auto**, or **HTTPS** if Auto still struggles.' },
+            { name: 'Anything else', value: 'Make a new post here with what you tried and what happened. `/faq` has quick answers to the common questions.' },
+          ),
+      ],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(LINK),
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Request access').setURL(link('get-access')),
+        ),
+      ],
     },
     {
       key: 'apply-discord',

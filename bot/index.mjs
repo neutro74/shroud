@@ -23,6 +23,7 @@ import {
   ActivityType,
   MessageFlags,
   SystemChannelFlagsBitField,
+  ChannelFlagsBitField,
 } from 'discord.js';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
@@ -74,10 +75,15 @@ async function log(title, text, fields = []) {
 
 /* ---------- the info messages ---------- */
 async function syncPanels() {
-  for (const p of panels({ ch, role })) {
+  const link = (name) => `https://discord.com/channels/${GUILD_ID}/${channel(name)?.id ?? ''}`;
+  for (const p of panels({ ch, role, link })) {
+    const body = { embeds: p.embeds, components: p.components ?? [] };
+    if (p.forum) {
+      await syncPost(p, body).catch((e) => console.error('post', p.key, e.message));
+      continue;
+    }
     const c = channel(p.channel);
     if (!c) continue;
-    const body = { embeds: p.embeds, components: p.components ?? [] };
     const id = db.panels[p.key];
     const old = id ? await c.messages.fetch(id).catch(() => null) : null;
     if (old) await old.edit(body).catch((e) => console.error('panel', p.key, e.message));
@@ -102,6 +108,24 @@ async function syncPanels() {
     db.migrated = true;
   }
   save();
+}
+
+// A forum post: made once, then its first message is kept matching panels.mjs. Pinned to the top and locked.
+async function syncPost(p, body) {
+  const forum = channel(p.forum);
+  if (!forum || forum.type !== ChannelType.GuildForum) return;
+  let t = db.panels[p.key] ? await guild.channels.fetch(db.panels[p.key]).catch(() => null) : null;
+  if (t) {
+    if (t.archived) await t.setArchived(false);
+    const first = await t.fetchStarterMessage().catch(() => null);
+    if (first) await first.edit(body);
+    if (t.name !== p.title) await t.setName(p.title);
+  } else {
+    t = await forum.threads.create({ name: p.title, message: body });
+    db.panels[p.key] = t.id;
+  }
+  if (!t.flags.has(ChannelFlagsBitField.Flags.Pinned)) await t.pin();
+  if (!t.locked) await t.setLocked(true);
 }
 
 /* ---------- release notes ---------- */
@@ -702,7 +726,7 @@ client.on(Events.MessageUpdate, (a, b) => {
 
 // New forum posts: votes on suggestions, a nudge on help and bugs.
 client.on(Events.ThreadCreate, async (t, isNew) => {
-  if (!isNew || t.guildId !== GUILD_ID || !t.parent) return;
+  if (!isNew || t.guildId !== GUILD_ID || !t.parent || t.ownerId === client.user.id) return;
   const forum = t.parent.name;
   if (!['suggestions', 'help', 'bugs'].includes(forum)) return;
   await new Promise((r) => setTimeout(r, 1500));
