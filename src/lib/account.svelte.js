@@ -1,6 +1,6 @@
 // The signed-in account: sign-in and sign-up, calls to Shroud's API on the Pi, and syncing settings,
 // pins, bookmarks and (if chosen) history between devices.
-import { settings, library, history, toast } from './state.svelte.js';
+import { settings, library, history, toast, upgradeSettings } from './state.svelte.js';
 import { apiTransport, wispUrl } from './engines.js';
 import { getKey, setKey } from './authkey.js';
 
@@ -199,6 +199,7 @@ const SOURCES = {
     read: () => Object.fromEntries(Object.entries($state.snapshot(settings)).filter(([k]) => !LOCAL_SETTINGS.includes(k))),
     apply(d) {
       for (const [k, v] of Object.entries(d ?? {})) if (!LOCAL_SETTINGS.includes(k) && k in settings) settings[k] = v;
+      upgradeSettings();
     },
     merge: (local, remote) => remote,
   },

@@ -5,8 +5,8 @@ import { Stars } from './stars.js';
 import { Dots } from './dots.js';
 import { mix } from './base.js';
 
-export const SCENES = { constellation: Constellation, waves: Waves, aurora: Aurora, stars: Stars, dots: Dots };
-export const SCENE_NAMES = { constellation: 'Constellation', waves: 'Waves', aurora: 'Aurora', stars: 'Stars', dots: 'Dots' };
+export const SCENES = { waves: Waves, constellation: Constellation, aurora: Aurora, stars: Stars, dots: Dots };
+export const SCENE_NAMES = { waves: 'Waves', constellation: 'Constellation', aurora: 'Aurora', stars: 'Stars', dots: 'Dots' };
 
 // Colours for a scene, taken from the theme so backgrounds always match it.
 export function scenePalette(kind, theme, accent) {

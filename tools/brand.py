@@ -11,7 +11,7 @@ ROOT = os.path.join(os.path.dirname(__file__), '..')
 OUT = os.path.join(ROOT, 'brand')
 FONT = os.path.join(ROOT, 'node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2')
 BODY = 'M16 3.5C21.25 3.5 25 7.9 25 13.4V22.5C25 24.6 25.4 26.4 26.2 28.2C24.4 29.3 22 28.6 20.8 26.6C19.6 28.4 18 29.2 16 29.2C14 29.2 12.4 28.4 11.2 26.6C10 28.6 7.6 29.3 5.8 28.2C6.6 26.4 7 24.6 7 22.5V13.4C7 7.9 10.75 3.5 16 3.5Z'
-SLIT = 'M12.4 12.6H19.6A1.4 1.4 0 0 1 19.6 15.4H12.4A1.4 1.4 0 0 1 12.4 12.6Z'
+EYES = 'M10.8 14.4A1.7 2.3 0 1 0 14.2 14.4A1.7 2.3 0 1 0 10.8 14.4ZM17.8 14.4A1.7 2.3 0 1 0 21.2 14.4A1.7 2.3 0 1 0 17.8 14.4Z'
 INK, PAPER = '#f4f4f5', '#0b0b0c'
 
 _fonts = {}
@@ -44,7 +44,7 @@ def svg(w, h, body, defs='', style=''):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{"<defs>" + defs + "</defs>" if defs else ""}{"<style>" + style + "</style>" if style else ""}{body}</svg>\n'
 
 def mark(color, x=0, y=0, s=1, cls=''):
-    return f'<g transform="translate({x} {y}) scale({s})"{f" class=\"{cls}\"" if cls else ""}><path d="{BODY}{SLIT}" fill-rule="evenodd" fill="{color}"/></g>'
+    return f'<g transform="translate({x} {y}) scale({s})"{f" class=\"{cls}\"" if cls else ""}><path d="{BODY}{EYES}" fill-rule="evenodd" fill="{color}"/></g>'
 
 def write(name, content):
     with open(os.path.join(OUT, name), 'w') as f:
@@ -59,8 +59,8 @@ for name, c in (('mark-white.svg', INK), ('mark-black.svg', PAPER)):
 
 # App tiles: the mark in a rounded square, dark and light.
 def tile(bg_from, bg_to, fg, edge):
-    defs = f'<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{bg_from}"/><stop offset="1" stop-color="{bg_to}"/></linearGradient><radialGradient id="r" cx="0.3" cy="0" r="1"><stop offset="0" stop-color="#fff" stop-opacity="0.14"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/></radialGradient>'
-    body = f'<rect width="512" height="512" rx="116" fill="url(#g)"/><rect width="512" height="512" rx="116" fill="url(#r)"/><rect x="1" y="1" width="510" height="510" rx="115" fill="none" stroke="{edge}" stroke-width="2"/>' + mark(fg, 96, 92, 10)
+    defs = f'<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{bg_from}"/><stop offset="1" stop-color="{bg_to}"/></linearGradient>'
+    body = f'<rect width="512" height="512" rx="116" fill="url(#g)"/><rect x="1" y="1" width="510" height="510" rx="115" fill="none" stroke="{edge}" stroke-width="2"/>' + mark(fg, 96, 92, 10)
     return svg(512, 512, body, defs)
 write('tile-dark.svg', tile('#232326', '#0b0b0c', INK, 'rgba(255,255,255,0.08)'))
 write('tile-light.svg', tile('#ffffff', '#e7e7ea', PAPER, 'rgba(0,0,0,0.06)'))
@@ -88,37 +88,57 @@ def stacked(c):
 write('lockup-stacked-white.svg', stacked(INK))
 write('lockup-stacked-black.svg', stacked(PAPER))
 
-# Banners: the lockup over a field of linked points, like Veil's own background.
+# Banners: the lockup over Veil's default background, Waves: stacked bands of slow rolling waves.
 TAG = 'A private browser and desktop that lives in a tab.'
 TD, TW, _ = text_path(TAG, 30, 420, -0.005)
 
-def stars(w, h, n, seed, animate=False):
+def mix(a, b, t):
+    A = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    B = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#' + ''.join(f'{round(x + (y - x) * t):02x}' for x, y in zip(A, B))
+
+# The dark theme's colours, as the app's Waves uses them.
+SKY = ('#0a0a0a', '#111111')
+LAYERS = [mix('#111111', '#ededed', k) for k in (0.04, 0.07, 0.1, 0.135, 0.17)]
+
+def wave_path(w, h, base, amp, rnd, reps=2):
+    # A sum of a few sines that repeats every w pixels, so a copy of it scrolled by w lines up exactly.
+    terms = [(c, rnd.uniform(0, 2 * math.pi), wt) for c, wt in ((1, 1.0), (2, 0.55), (3, 0.3), (5, 0.12))]
+    norm = sum(t[2] for t in terms)
+    f = lambda x: sum(wt * math.sin(2 * math.pi * c * x / w + ph) for c, ph, wt in terms) / norm
+    step = w / 160
+    pts = [(i * step, h * (base + f(i * step) * amp)) for i in range(int(160 * reps) + 1)]
+    d = f'M0 {h}L' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + f'L{pts[-1][0]:.1f} {h}Z'
+    return d
+
+def waves(w, h, seed, animate=False):
     rnd = random.Random(seed)
-    pts = [(rnd.uniform(0, w), rnd.uniform(0, h)) for _ in range(n)]
-    lines, dots = [], []
-    for i, (x, y) in enumerate(pts):
-        near = sorted(range(n), key=lambda j: (pts[j][0] - x) ** 2 + (pts[j][1] - y) ** 2)[1:3]
-        for j in near:
-            if i < j or i not in sorted(range(n), key=lambda q: (pts[q][0] - pts[j][0]) ** 2 + (pts[q][1] - pts[j][1]) ** 2)[1:3]:
-                lines.append(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{pts[j][0]:.1f}" y2="{pts[j][1]:.1f}"/>')
-        a = f' style="animation-delay:-{rnd.uniform(0, 6):.2f}s"' if animate else ''
-        dots.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rnd.uniform(1.2, 2.4):.1f}"{a}/>')
-    return f'<g class="ln" stroke="#fff" stroke-opacity="0.09" stroke-width="1">{"".join(lines)}</g><g class="st" fill="#fff" fill-opacity="0.5">{"".join(dots)}</g>'
+    out = ''
+    n = len(LAYERS)
+    for i, col in enumerate(LAYERS):
+        k = i / (n - 1)
+        d = wave_path(w, h, 0.56 + k * 0.34, 0.05 + k * 0.035, rnd, 2 if animate else 1)
+        if animate:
+            dur = 70 - k * 34
+            way = 'normal' if i % 2 else 'reverse'
+            out += f'<g style="animation:roll {dur:.0f}s linear infinite {way}"><path d="{d}" fill="{col}"/></g>'
+        else:
+            out += f'<path d="{d}" fill="{col}"/>'
+    return out
 
 def banner(w, h, animate=False, seed=7):
-    defs = '<radialGradient id="glow" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#1c1c20"/><stop offset="1" stop-color="#0b0b0c"/></radialGradient>'
+    defs = f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{SKY[0]}"/><stop offset="1" stop-color="{SKY[1]}"/></linearGradient>'
     size = h * 0.2
     lw, lh, lbody = lockup(INK, size)
-    lx, ly = (w - lw) / 2, h * 0.36
-    tscale = (h / 640)
-    tx, ty = (w - TW * tscale) / 2, ly + lh + h * 0.11
+    lx, ly = (w - lw) / 2, h * 0.2
+    tscale = h / 640
+    tx, ty = (w - TW * tscale) / 2, ly + lh + h * 0.1
     style = ''
     if animate:
-        style = ('.st circle{animation:tw 6s ease-in-out infinite}@keyframes tw{50%{fill-opacity:.15}}'
-                 '.ln{animation:dr 14s ease-in-out infinite alternate}@keyframes dr{to{transform:translate(-12px,8px)}}'
-                 '.lk{animation:fl 5s ease-in-out infinite;transform-box:fill-box}@keyframes fl{50%{transform:translateY(-6px)}}'
+        style = (f'@keyframes roll{{to{{transform:translateX(-{w}px)}}}}'
+                 '.lk{animation:fl 5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}'
                  '.tg{animation:in 1.6s ease-out both .3s}@keyframes in{from{opacity:0;transform:translateY(10px)}}')
-    body = (f'<rect width="{w}" height="{h}" fill="url(#glow)"/>' + stars(w, h, int(w * h / 9000), seed, animate)
+    body = (f'<rect width="{w}" height="{h}" fill="url(#sky)"/>' + waves(w, h, seed, animate)
             + f'<g class="lk"><g transform="translate({lx:.1f} {ly:.1f})">{lbody}</g></g>'
             + f'<g class="tg"><path d="{TD}" fill="#a1a1aa" transform="translate({tx:.1f} {ty:.1f}) scale({tscale})"/></g>')
     return svg(w, h, body, defs, style)
@@ -127,15 +147,15 @@ write('banner-wide.svg', banner(1600, 400, seed=11))
 write('banner-animated.svg', banner(1280, 640, animate=True))
 
 # The mark, animated: it floats, sways a little at the hem, and its eye-slit blinks now and then.
-anim_style = ('.f{animation:float 3.6s ease-in-out infinite;transform-origin:16px 28px;transform-box:view-box}'
-              '@keyframes float{0%,100%{transform:translateY(0) skewX(0)}30%{transform:translateY(-1.2px) skewX(-2.5deg)}70%{transform:translateY(-.5px) skewX(2.5deg)}}'
-              '.e{animation:blink 4.8s ease-in-out infinite;transform-origin:16px 14px;transform-box:view-box}'
-              '@keyframes blink{0%,44%,52%,100%{transform:scaleY(1)}48%{transform:scaleY(.12)}}'
-              '.sh{animation:sh 3.6s ease-in-out infinite;transform-origin:16px 31px;transform-box:view-box}@keyframes sh{50%{transform:scaleX(.82);opacity:.35}}')
-def animated_mark(c, shadow):
-    return svg(64, 64, f'<g transform="scale(2)"><ellipse class="sh" cx="16" cy="31" rx="7" ry="1" fill="{shadow}" opacity="0.5"/><g class="f"><path d="{BODY}" fill="{c}"/><path class="e" d="{SLIT}" fill="{PAPER if c == INK else INK}"/></g></g>', '', anim_style)
-write('mark-animated-white.svg', animated_mark(INK, '#000'))
-write('mark-animated-black.svg', animated_mark(PAPER, '#000'))
+anim_style = ('.f{animation:float 4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-1.6px)}}'
+              '.e{animation:blink 4s ease-in-out infinite;transform-origin:16px 14.4px;transform-box:view-box}'
+              '@keyframes blink{0%,58%,66%,100%{transform:scaleY(1)}62%{transform:scaleY(.1)}}')
+def animated_mark(c):
+    body = (f'<mask id="m"><g class="f"><path d="{BODY}" fill="#fff"/><path class="e" d="{EYES}" fill="#000"/></g></mask>'
+            f'<g transform="translate(0 2) scale(1.875)"><rect width="32" height="32" fill="{c}" mask="url(#m)"/></g>')
+    return svg(64, 64, body, '', anim_style)
+write('mark-animated-white.svg', animated_mark(INK))
+write('mark-animated-black.svg', animated_mark(PAPER))
 
 # How Veil works, as a picture for the README: your browser, the Veil server, the web, and what each one sees.
 def card(x, y, w, h, icon, title, lines):

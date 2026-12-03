@@ -1,7 +1,7 @@
 <script module>
   export const SHROUD_BODY =
     'M16 3.5C21.25 3.5 25 7.9 25 13.4V22.5C25 24.6 25.4 26.4 26.2 28.2C24.4 29.3 22 28.6 20.8 26.6C19.6 28.4 18 29.2 16 29.2C14 29.2 12.4 28.4 11.2 26.6C10 28.6 7.6 29.3 5.8 28.2C6.6 26.4 7 24.6 7 22.5V13.4C7 7.9 10.75 3.5 16 3.5Z';
-  export const SHROUD_SLIT = 'M12.4 12.6H19.6A1.4 1.4 0 0 1 19.6 15.4H12.4A1.4 1.4 0 0 1 12.4 12.6Z';
+  export const SHROUD_EYES = 'M10.8 14.4A1.7 2.3 0 1 0 14.2 14.4A1.7 2.3 0 1 0 10.8 14.4ZM17.8 14.4A1.7 2.3 0 1 0 21.2 14.4A1.7 2.3 0 1 0 17.8 14.4Z';
 </script>
 
 <script>
@@ -19,12 +19,18 @@
     </defs>
     <rect width="32" height="32" rx="9" fill="url(#{gid})" />
     <g transform="translate(4.8 4.6) scale(0.7)">
-      <path class="body" d="{SHROUD_BODY}{SHROUD_SLIT}" fill-rule="evenodd" fill="var(--onAccent)" />
+      <g class="body">
+        <mask id="{gid}m"><path d={SHROUD_BODY} fill="#fff" /><path class="eyes" d={SHROUD_EYES} fill="#000" /></mask>
+        <rect width="32" height="32" fill="var(--onAccent)" mask="url(#{gid}m)" />
+      </g>
     </g>
   </svg>
 {:else}
   <svg class="logo" class:live width={size} height={size} viewBox="0 0 32 32" aria-label="Veil">
-    <path class="body" d="{SHROUD_BODY}{SHROUD_SLIT}" fill-rule="evenodd" fill="currentColor" />
+    <g class="body">
+      <mask id="{gid}m"><path d={SHROUD_BODY} fill="#fff" /><path class="eyes" d={SHROUD_EYES} fill="#000" /></mask>
+      <rect width="32" height="32" fill="currentColor" mask="url(#{gid}m)" />
+    </g>
   </svg>
 {/if}
 
@@ -35,15 +41,22 @@
     overflow: visible;
   }
   .body {
-    transform-origin: 16px 29px;
     transition: transform 0.5s var(--spring);
   }
-  .live:hover .body {
-    animation: sway 1.6s ease-in-out infinite;
+  .eyes {
+    transform-origin: 16px 14.4px;
   }
-  @keyframes sway {
-    0%, 100% { transform: skewX(0deg) translateY(0); }
-    30% { transform: skewX(-3deg) translateY(-0.6px); }
-    70% { transform: skewX(3deg) translateY(-0.3px); }
+  .live:hover .body {
+    animation: float 2.4s ease-in-out infinite;
+  }
+  .live:hover .eyes {
+    animation: blink 2.4s ease-in-out infinite;
+  }
+  @keyframes float {
+    50% { transform: translateY(-1.4px); }
+  }
+  @keyframes blink {
+    0%, 40%, 50%, 100% { transform: scaleY(1); }
+    45% { transform: scaleY(0.1); }
   }
 </style>

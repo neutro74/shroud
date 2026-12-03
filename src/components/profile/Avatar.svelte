@@ -2,7 +2,7 @@
   // A person's picture (an image, GIF or short video), or Veil's ghost when they haven't set one, with an
   // optional status mark.
   import { mediaUrl } from '../../lib/account.svelte.js';
-  import { SHROUD_BODY, SHROUD_SLIT } from '../Logo.svelte';
+  import { SHROUD_BODY, SHROUD_EYES } from '../Logo.svelte';
   import Status from './Status.svelte';
   let { user, size = 40, status = false, ring = 'var(--surface)', decoration = false } = $props();
   void decoration;
@@ -27,7 +27,7 @@
     <img src={src} alt="" draggable="false" loading="lazy" />
   {:else}
     <span class="ghost" style:background="linear-gradient(160deg, hsl(235 8% {shade + 8}%), hsl(235 10% {shade}%))">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="{SHROUD_BODY}{SHROUD_SLIT}" fill-rule="evenodd" /></svg>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="{SHROUD_BODY}{SHROUD_EYES}" fill-rule="evenodd" /></svg>
     </span>
   {/if}
   {#if status}<Status status={st} size={dot} {ring} floating />{/if}

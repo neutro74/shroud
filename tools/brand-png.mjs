@@ -35,13 +35,13 @@ mkdirSync(tmp, { recursive: true });
 const page = await browser.newPage({ viewport: { width: 200, height: 200 } });
 const anim = readFileSync(join(B, 'mark-animated-white.svg'), 'utf8').replace(/width="64" height="64"/, 'width="160" height="160"');
 await page.setContent(`<html><body style="margin:0;display:grid;place-items:center;height:200px;background:#0b0b0c">${anim}</body></html>`);
-const N = 72;
+const N = 120;
 for (let i = 0; i < N; i++) {
-  await page.evaluate((t) => document.getAnimations().forEach((a) => ((a.currentTime = t), a.pause())), (i * 14400) / N);
+  await page.evaluate((t) => document.getAnimations().forEach((a) => ((a.currentTime = t), a.pause())), (i * 4000) / N);
   await page.screenshot({ path: join(tmp, `f${String(i).padStart(3, '0')}.png`) });
 }
 await browser.close();
-execFileSync('magick', ['-delay', '20', '-loop', '0', join(tmp, 'f*.png'), '-layers', 'Optimize', join(B, 'mark-animated.gif')]);
+execFileSync('magick', ['-delay', '3.33', '-loop', '0', join(tmp, 'f*.png'), '-layers', 'Optimize', join(B, 'mark-animated.gif')]);
 rmSync(tmp, { recursive: true });
 
 // A sheet of everything, for a look.

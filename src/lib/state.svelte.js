@@ -2,7 +2,7 @@
 const PREFIX = 'shroud:';
 
 export const DEFAULT_SETTINGS = {
-  v: 6,
+  v: 7,
   theme: 'dark',
   accent: 'mono',
   layout: 'sidebar',
@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS = {
   radius: 14,
   motion: 'full',
   font: 'geist',
-  background: { kind: 'constellation', intensity: 1, customId: null, customType: null, customMedia: null, fit: 'cover', dim: 0.25, blur: 0 },
+  background: { kind: 'waves', intensity: 1, customId: null, customType: null, customMedia: null, fit: 'cover', dim: 0.25, blur: 0 },
   engine: 'scramjet',
   transport: 'auto',
   wisp: '',
@@ -92,45 +92,54 @@ function persist(name, value, delay = 250) {
 }
 
 export const settings = $state(load('settings', DEFAULT_SETTINGS));
-if (!['scramjet', 'uv'].includes(settings.engine)) settings.engine = 'scramjet';
-// A relay address that is not a ws(s) URL (a stray paste) falls back to the built-in relay.
-if (settings.wisp && !/^wss?:\/\/[^\s]+\/$/.test(settings.wisp)) settings.wisp = '';
-// A relay key saved from a bad paste (a whole message) is cut back to its first word.
-if (typeof settings.wispKey !== 'string' || settings.wispKey.length > 128 || /\s/.test(settings.wispKey)) {
-  settings.wispKey = String(settings.wispKey || '').trim().split(/\s+/)[0]?.slice(0, 128) ?? '';
+// Brings settings saved by an older Veil up to date: on load, and again when an account's copy arrives.
+export function upgradeSettings() {
+  if (!['scramjet', 'uv'].includes(settings.engine)) settings.engine = 'scramjet';
+  // A relay address that is not a ws(s) URL (a stray paste) falls back to the built-in relay.
+  if (settings.wisp && !/^wss?:\/\/[^\s]+\/$/.test(settings.wisp)) settings.wisp = '';
+  // A relay key saved from a bad paste (a whole message) is cut back to its first word.
+  if (typeof settings.wispKey !== 'string' || settings.wispKey.length > 128 || /\s/.test(settings.wispKey)) {
+    settings.wispKey = String(settings.wispKey || '').trim().split(/\s+/)[0]?.slice(0, 128) ?? '';
+  }
+  // v2: monochrome became the default look.
+  if ((settings.v ?? 1) < 2) {
+    settings.theme = 'mono';
+    settings.accent = null;
+    settings.v = 2;
+  }
+  // v3: the Ocean background became Waves; backgrounds stopped reacting to the pointer.
+  if (settings.v < 3) {
+    if (settings.background.kind === 'ocean') settings.background.kind = 'waves';
+    delete settings.background.interactive;
+    delete settings.inset;
+    settings.v = 3;
+  }
+  // v4: the new tab page dropped the greeting by default.
+  if (settings.v < 4) {
+    settings.home.greeting = false;
+    settings.v = 4;
+  }
+  // v5: named themes became dark, light or system plus an accent; panels moved to the right rail.
+  if (settings.v < 5) {
+    settings.theme = ['paper', 'frost', 'light'].includes(settings.theme) ? 'light' : settings.theme === 'system' ? 'system' : 'dark';
+    settings.accent = 'mono';
+    settings.v = 5;
+  }
+  // v6: Auto transport, which falls back to HTTPS on networks that stall WebSockets.
+  if (settings.v < 6) {
+    if (settings.transport === 'libcurl') settings.transport = 'auto';
+    settings.v = 6;
+  }
+  // v7: Waves became the default background, so it replaces the old default.
+  if (settings.v < 7) {
+    if (settings.background.kind === 'constellation') settings.background.kind = 'waves';
+    settings.v = 7;
+  }
+  // The assistant runs on Flash only, with quick or deep thinking.
+  delete settings.ai.model;
+  if (!['low', 'high'].includes(settings.ai.effort)) settings.ai.effort = settings.ai.effort === 'max' ? 'high' : 'low';
 }
-// v2: monochrome became the default look.
-if ((settings.v ?? 1) < 2) {
-  settings.theme = 'mono';
-  settings.accent = null;
-  settings.v = 2;
-}
-// v3: the Ocean background became Waves; backgrounds stopped reacting to the pointer.
-if (settings.v < 3) {
-  if (settings.background.kind === 'ocean') settings.background.kind = 'waves';
-  delete settings.background.interactive;
-  delete settings.inset;
-  settings.v = 3;
-}
-// v4: the new tab page dropped the greeting by default.
-if (settings.v < 4) {
-  settings.home.greeting = false;
-  settings.v = 4;
-}
-// v5: named themes became dark, light or system plus an accent; panels moved to the right rail.
-if (settings.v < 5) {
-  settings.theme = ['paper', 'frost', 'light'].includes(settings.theme) ? 'light' : settings.theme === 'system' ? 'system' : 'dark';
-  settings.accent = 'mono';
-  settings.v = 5;
-}
-// v6: Auto transport, which falls back to HTTPS on networks that stall WebSockets.
-if (settings.v < 6) {
-  if (settings.transport === 'libcurl') settings.transport = 'auto';
-  settings.v = 6;
-}
-// The assistant runs on Flash only, with quick or deep thinking.
-delete settings.ai.model;
-if (!['low', 'high'].includes(settings.ai.effort)) settings.ai.effort = settings.ai.effort === 'max' ? 'high' : 'low';
+upgradeSettings();
 export const session = $state(load('session', { tabs: [], activeId: null, groups: [] }));
 export const library = $state(load('library', { pins: [], bookmarks: [] }));
 export const history = $state(load('history', { items: [] }));
