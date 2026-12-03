@@ -5,6 +5,7 @@ import { writeFileSync, unlinkSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import os from 'node:os';
 import { q, tx, audit, getConfig, setConfig, diskUsage, MEDIA_DIR } from './store.mjs';
+import { emit, liveUsers } from './live.mjs';
 
 const RELAY_KEY = process.env.RELAY_KEY || '';
 export class HttpError extends Error {
@@ -321,7 +322,10 @@ export const routes = {
     }
     if ('display' in body) q('UPDATE users SET display = ? WHERE id = ?').run(text(body.display, 32).trim() || user.username, user.id);
     if (body.profile && typeof body.profile === 'object') q('UPDATE users SET profile = ? WHERE id = ?').run(JSON.stringify(cleanProfile(body.profile, parseProfile(user))), user.id);
-    return { user: selfUser(userById(user.id)) };
+    const row = userById(user.id);
+    // Everyone with Veil open sees the new name, picture and status straight away.
+    emit(liveUsers(), 'user', { user: publicUser(row) });
+    return { user: selfUser(row) };
   },
 
   'POST /media': ({ user, raw }) => saveMedia(user.id, raw),

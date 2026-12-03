@@ -27,7 +27,14 @@ export const chat = $state({
 });
 
 export const me = () => account.user;
-export const userOf = (id) => chat.users[id] ?? (id === account.user?.id ? account.user : null);
+// You are drawn from your own account, which changes the moment you save your profile; chat's copy of you only adds
+// your presence.
+export function userOf(id) {
+  const me = account.user;
+  if (!id || id !== me?.id) return chat.users[id] ?? null;
+  const c = chat.users[id];
+  return c ? { ...c, username: me.username, display: me.display, profile: { ...me.profile, status: undefined }, links: c.links } : me;
+}
 export function channelOf(id) {
   const c = chat.channels.find((c) => c.id === id);
   if (c) return c;
@@ -248,6 +255,9 @@ function onEvent(t, d) {
     case 'dm':
       addUsers(d.users);
       if (!chat.dms.some((x) => x.id === d.dm.id)) chat.dms.unshift(d.dm);
+      break;
+    case 'user':
+      if (d.user?.id) chat.users[d.user.id] = { ...chat.users[d.user.id], ...d.user };
       break;
     case 'presence': {
       const u = chat.users[d.id];

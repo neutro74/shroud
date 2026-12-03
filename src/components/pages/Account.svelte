@@ -39,7 +39,9 @@
   const snapshot = () => ({ display: me?.display ?? '', profile: structuredClone($state.snapshot(me?.profile ?? {})) });
   let draft = $state(snapshot());
   let saving = $state(false);
-  const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(snapshot()));
+  // An emptied field is the same as one never filled in, so clearing what you typed isn't a change.
+  const plain = (d) => JSON.stringify({ display: d.display.trim(), profile: Object.fromEntries(Object.entries(d.profile).filter(([, v]) => v !== '' && v != null).sort(([a], [b]) => a.localeCompare(b))) });
+  const dirty = $derived(plain(draft) !== plain(snapshot()));
   const preview = $derived({ ...me, display: draft.display, profile: draft.profile, status: draft.profile.status === 'invisible' ? 'offline' : draft.profile.status || 'online' });
 
   async function saveProfile() {
@@ -219,6 +221,15 @@
                     <input class="field w" maxlength="80" bind:value={draft.profile.customStatus} placeholder="What are you up to?" aria-label="Custom status" />
                   </Row>
                 </Group>
+
+                <!-- Sticks to the bottom of the form while you scroll, and never sits on top of a field. -->
+                {#if dirty}
+                  <div class="savebar" transition:fly={{ y: 16, duration: 280, easing: cubicOut }}>
+                    <span>You have unsaved changes</span>
+                    <button class="btn ghost" onclick={() => (draft = snapshot())}>Reset</button>
+                    <button class="btn primary" onclick={saveProfile} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+                  </div>
+                {/if}
               </div>
 
               <aside class="pprev">
@@ -338,13 +349,6 @@
   </div>
 </div>
 
-{#if dirty && section === 'profile'}
-  <div class="savebar" transition:fly={{ y: 30, duration: 320, easing: cubicOut }}>
-    <span>You have unsaved changes</span>
-    <button class="btn ghost" onclick={() => (draft = snapshot())}>Reset</button>
-    <button class="btn primary" onclick={saveProfile} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
-  </div>
-{/if}
 
 {#if manual}
   <Modal onclose={() => (manual = null)} width={380} label="Add account">
@@ -772,11 +776,10 @@
     font-size: 12.5px;
   }
   .savebar {
-    position: absolute;
-    left: 50%;
-    bottom: 22px;
-    translate: -50% 0;
+    position: sticky;
+    bottom: 18px;
     z-index: 30;
+    margin-top: 22px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -788,7 +791,7 @@
     backdrop-filter: blur(14px);
   }
   .savebar span {
-    margin-right: 14px;
+    flex: 1;
     font-weight: 550;
   }
   .mm {
