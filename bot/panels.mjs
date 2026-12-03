@@ -1,5 +1,5 @@
-// The messages the bot keeps in the server's info channels: the welcome, the rules, the role picker and the two
-// application panels. On start the bot posts any that are missing and edits the rest to match this file, so changing
+// The messages the bot keeps in the server's info channels: the welcome, the rules, the role picker, the access
+// request panel and the two application panels. On start the bot posts any that are missing and edits the rest to match this file, so changing
 // a word here and restarting the bot updates the message in place.
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
@@ -22,7 +22,7 @@ export function panels({ ch, role }) {
             "Veil is a private web browser and desktop that runs in a single browser tab. It browses through a proxy, so the network you're on only sees one site, and around that it has a home screen of widgets, apps, chat with voice, games and an assistant.",
           )
           .addFields(
-            { name: 'Getting started', value: `Open Veil with the button below (bookmark it; it always has the newest version). Read the rules in ${ch('rules')}, then say hi in ${ch('general')}.` },
+            { name: 'Getting started', value: `Veil needs an access token to make an account: ask for one in ${ch('get-access')}. Then open Veil with the button below (bookmark it; it always has the newest version), read the rules in ${ch('rules')}, and say hi in ${ch('general')}.` },
             {
               name: 'Where things go',
               value: [`${ch('help')} for questions about using Veil`, `${ch('bugs')} when something is broken`, `${ch('suggestions')} for ideas`, `${ch('showcase')} to show off your setup`, `${ch('updates')} for release notes`].join('\n'),
@@ -87,6 +87,17 @@ export function panels({ ch, role }) {
       ],
     },
     {
+      key: 'access',
+      channel: 'get-access',
+      embeds: [
+        new EmbedBuilder()
+          .setColor(COLOR)
+          .setTitle('Get access to Veil')
+          .setDescription("Making a Veil account takes an access token. Click **Request access** and answer two quick questions. An admin will look at it, and if it's a yes, the bot DMs you a token, so keep your DMs open for this server.\n\nOnce you have one: open Veil, choose **Create account**, and enter it as the access token."),
+      ],
+      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('access:request').setStyle(ButtonStyle.Primary).setLabel('Request access'))],
+    },
+    {
       key: 'apply-discord',
       channel: 'discord-mod-apps',
       embeds: [
@@ -119,7 +130,7 @@ export const FAQ = {
   },
   account: {
     title: 'How do I get an account?',
-    text: `Accounts need an access token from an admin. Ask in ${'#help'} and someone will sort you out.`,
+    text: 'Accounts need an access token. Ask for one in #get-access: fill in the short form, and the bot DMs you a token once an admin approves it.',
   },
   blank: {
     title: 'A site shows a blank or broken page',

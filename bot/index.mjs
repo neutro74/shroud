@@ -37,7 +37,7 @@ if (!DISCORD_TOKEN || !GUILD_ID) throw new Error('DISCORD_TOKEN and GUILD_ID are
 /* ---------- what the bot remembers ---------- */
 mkdirSync(DATA_DIR, { recursive: true });
 const FILE = join(DATA_DIR, 'bot.json');
-let db = { panels: {}, warnings: {}, lfg: {}, apps: {}, lastVersion: null, lastCommit: null, migrated: false };
+let db = { panels: {}, warnings: {}, lfg: {}, apps: {}, access: {}, accessOpen: {}, lastVersion: null, lastCommit: null, migrated: false };
 try {
   db = { ...db, ...JSON.parse(readFileSync(FILE, 'utf8')) };
 } catch {}
@@ -216,6 +216,33 @@ const commands = [
 const isMod = (member) => member?.permissions.has(MOD);
 const reply = (i, title, text, opts = {}) => i.reply({ embeds: [embed(title, text)], flags: opts.public ? undefined : MessageFlags.Ephemeral });
 
+// Asks Veil's server for a member access token. It only makes one if `by` (a Discord user) is verified as a Veil
+// admin's own account. Gives { status, code, uses, expires, by } or null if the server didn't answer.
+async function makeToken(by, { uses = 1, days = 7, note = '' } = {}) {
+  try {
+    const res = await fetch(`${VEIL_URL}/wisp/internal/invite`, {
+      method: 'POST',
+      headers: { 'x-bot-key': BOT_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ discord: by, uses, days, note }),
+      signal: AbortSignal.timeout(8000),
+    });
+    return { status: res.status, ...(await res.json().catch(() => ({}))) };
+  } catch {
+    return null;
+  }
+}
+const NOT_ADMIN = 'Your Discord needs to be connected to a Veil admin account first: in Veil, **Settings**, then **Connections**, then **Connect** Discord.';
+const masked = (code) => `${code.slice(0, 4)}-••••-••••`;
+const expiry = (r) => (r.expires ? `<t:${Math.floor(r.expires / 1000)}:R>` : 'never');
+
+// The token, DMed with how to use it. False if they don't take DMs.
+function sendToken(user, r) {
+  const terms = `Works for ${r.uses === 1 ? 'one account' : `${r.uses} accounts`}, expires ${expiry(r)}.`;
+  const dm = embed('Your Veil access token', `\`\`\`${r.code}\`\`\`Open Veil, choose **Create account**, and enter this as the access token. ${terms}`);
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(VEIL_LINK));
+  return user.send({ embeds: [dm], components: [row] }).then(() => true).catch(() => false);
+}
+
 async function veilLookup(discordId) {
   if (!BOT_KEY) return null;
   try {
@@ -270,7 +297,7 @@ const handlers = {
 
   async faq(i) {
     const f = FAQ[i.options.getString('topic')];
-    const text = f.text.replace(/#(help|bugs|suggestions|general)\b/g, (m, n) => ch(n));
+    const text = f.text.replace(/#(help|bugs|suggestions|general|get-access)\b/g, (m, n) => ch(n));
     return i.reply({ embeds: [embed(f.title, text)] });
   },
 
@@ -383,38 +410,22 @@ const handlers = {
   async token(i) {
     await i.deferReply({ flags: MessageFlags.Ephemeral });
     const to = i.options.getUser('for');
-    const uses = i.options.getInteger('uses') ?? 1;
-    const days = i.options.getInteger('days') ?? 7;
-    const note = i.options.getString('note') ?? (to ? `Discord: ${to.username}` : `Discord, by ${i.user.username}`);
-    let r;
-    try {
-      const res = await fetch(`${VEIL_URL}/wisp/internal/invite`, {
-        method: 'POST',
-        headers: { 'x-bot-key': BOT_KEY, 'content-type': 'application/json' },
-        body: JSON.stringify({ discord: i.user.id, uses, days, note }),
-        signal: AbortSignal.timeout(8000),
-      });
-      r = { status: res.status, ...(await res.json().catch(() => ({}))) };
-    } catch {
-      r = null;
-    }
+    const r = await makeToken(i.user.id, {
+      uses: i.options.getInteger('uses') ?? 1,
+      days: i.options.getInteger('days') ?? 7,
+      note: i.options.getString('note') ?? (to ? `Discord: ${to.username}` : `Discord, by ${i.user.username}`),
+    });
     if (!r) return i.editReply({ embeds: [embed("Can't make one right now", "Veil's server didn't answer. Try again in a bit.")] });
-    if (r.status === 403) return i.editReply({ embeds: [embed('Veil admins only', 'Your Discord needs to be connected to a Veil admin account first: in Veil, **Settings**, then **Connections**, then **Connect** Discord.')] });
+    if (r.status === 403) return i.editReply({ embeds: [embed('Veil admins only', NOT_ADMIN)] });
     if (!r.code) return i.editReply({ embeds: [embed('Something went wrong', "The token wasn't made. Try again.")] });
-    const until = r.expires ? `<t:${Math.floor(r.expires / 1000)}:R>` : 'never';
-    const terms = `Works for ${r.uses === 1 ? 'one account' : `${r.uses} accounts`}, expires ${until}.`;
     let sent = '';
-    if (to) {
-      const dm = embed('Your Veil access token', `\`\`\`${r.code}\`\`\`Open Veil, choose **Create account**, and enter this as the access token. ${terms}`);
-      const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(VEIL_LINK));
-      sent = (await to.send({ embeds: [dm], components: [row] }).then(() => true).catch(() => false)) ? `\n\nSent to <@${to.id}> in a DM.` : `\n\n<@${to.id}> doesn't take DMs, so pass it on yourself.`;
-    }
+    if (to) sent = (await sendToken(to, r)) ? `\n\nSent to <@${to.id}> in a DM.` : `\n\n<@${to.id}> doesn't take DMs, so pass it on yourself.`;
     await log('Access token made', `By <@${i.user.id}> (Veil: ${r.by})${to ? ` for <@${to.id}>` : ''}`, [
-      { name: 'Token', value: `${r.code.slice(0, 4)}-••••-••••`, inline: true },
+      { name: 'Token', value: masked(r.code), inline: true },
       { name: 'Uses', value: String(r.uses), inline: true },
-      { name: 'Expires', value: until, inline: true },
+      { name: 'Expires', value: expiry(r), inline: true },
     ]);
-    return i.editReply({ embeds: [embed('Access token', `\`\`\`${r.code}\`\`\`${terms}${sent}`)] });
+    return i.editReply({ embeds: [embed('Access token', `\`\`\`${r.code}\`\`\`Works for ${r.uses === 1 ? 'one account' : `${r.uses} accounts`}, expires ${expiry(r)}.${sent}`)] });
   },
 
   async resync(i) {
@@ -466,6 +477,53 @@ async function onButton(i) {
     if (arg === 'join') await i.followUp({ content: `<@${p.host}>, <@${i.user.id}> joined your group.`, allowedMentions: { users: [p.host] } }).catch(() => {});
     return;
   }
+  if (kind === 'access' && arg === 'request') {
+    const vu = role('Veil User');
+    if (vu && i.member.roles.cache.has(vu.id)) return reply(i, 'You already have an account', "You have the Veil User role, so you're already on Veil. Lost your password? Ask in the help forum.");
+    const open = db.accessOpen[i.user.id];
+    if (open && db.access[open] && !db.access[open].decided) return reply(i, 'Already asked', "Your request is with the admins. You'll get a DM when there's an answer.");
+    const modal = new ModalBuilder()
+      .setCustomId('accessform:new')
+      .setTitle('Request access to Veil')
+      .addComponents(
+        ...[
+          ['why', 'What do you want to use Veil for?', TextInputStyle.Paragraph, 500, true],
+          ['found', 'How did you hear about Veil?', TextInputStyle.Short, 120, true],
+        ].map(([id, label, style, max, req]) => new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setMaxLength(max).setRequired(req))),
+      );
+    return i.showModal(modal);
+  }
+  if (kind === 'acc') {
+    const a = db.access[i.message.id];
+    if (!a || a.decided) return reply(i, 'Already handled', 'Someone has dealt with this one.');
+    if (arg === 'approve') {
+      await i.deferReply({ flags: MessageFlags.Ephemeral });
+      const user = await client.users.fetch(a.user).catch(() => null);
+      const r = await makeToken(i.user.id, { uses: 1, days: 7, note: `Discord: ${user?.username ?? a.user}` });
+      if (!r) return i.editReply({ embeds: [embed("Can't make one right now", "Veil's server didn't answer. Try again in a bit.")] });
+      if (r.status === 403) return i.editReply({ embeds: [embed('Only Veil admins can approve', NOT_ADMIN)] });
+      if (!r.code) return i.editReply({ embeds: [embed('Something went wrong', "The token wasn't made. Try again.")] });
+      const sent = user ? await sendToken(user, r) : false;
+      a.decided = 'approved';
+      a.by = i.user.id;
+      delete db.accessOpen[a.user];
+      save();
+      await i.message.edit({ embeds: [EmbedBuilder.from(i.message.embeds[0]).setFooter({ text: `Approved by ${i.member.displayName}${sent ? '' : ' (DMs closed)'}` })], components: [] });
+      await log('Access approved', `<@${a.user}> by <@${i.user.id}>`, [{ name: 'Token', value: masked(r.code), inline: true }]);
+      return i.editReply({ embeds: [embed('Approved', sent ? `The token is in <@${a.user}>'s DMs.` : `<@${a.user}> doesn't take DMs, so give them this yourself:\n\`\`\`${r.code}\`\`\``)] });
+    }
+    if (arg === 'deny') {
+      if (!isMod(i.member)) return reply(i, 'Staff only', 'Only staff can turn down requests.');
+      a.decided = 'denied';
+      a.by = i.user.id;
+      delete db.accessOpen[a.user];
+      save();
+      await i.update({ embeds: [EmbedBuilder.from(i.message.embeds[0]).setFooter({ text: `Turned down by ${i.member.displayName}` })], components: [] });
+      const user = await client.users.fetch(a.user).catch(() => null);
+      await user?.send({ embeds: [embed('About your Veil access request', "It's a no for now. You're welcome to ask again later.")] }).catch(() => {});
+      return log('Access turned down', `<@${a.user}> by <@${i.user.id}>`);
+    }
+  }
   if (kind === 'apply') {
     const modal = new ModalBuilder()
       .setCustomId(`applyform:${arg}`)
@@ -499,6 +557,7 @@ async function onButton(i) {
 
 async function onModal(i) {
   const [kind, arg] = i.customId.split(':');
+  if (kind === 'accessform') return onAccessForm(i);
   if (kind !== 'applyform') return;
   const staff = channel('staff');
   if (!staff) return reply(i, 'Not set up', 'There is nowhere to send applications yet.');
@@ -521,6 +580,31 @@ async function onModal(i) {
   db.apps[m.id] = { user: i.user.id, kind: arg, at: Date.now() };
   save();
   return reply(i, 'Sent', "Thanks. Only staff can see your application; you'll get a DM when there's an answer.");
+}
+
+async function onAccessForm(i) {
+  const c = channel('access-requests') ?? channel('staff');
+  if (!c) return reply(i, 'Not set up', 'There is nowhere to send requests yet.');
+  const f = (id) => i.fields.getTextInputValue(id);
+  const days = Math.floor((Date.now() - i.user.createdTimestamp) / 864e5);
+  const e = embed('Access request', `From <@${i.user.id}> (${i.user.username})`)
+    .setThumbnail(i.user.displayAvatarURL())
+    .addFields(
+      { name: 'What for', value: f('why') },
+      { name: 'Heard about it from', value: f('found') },
+      { name: 'Discord account', value: `${days} day${days === 1 ? '' : 's'} old`, inline: true },
+      { name: 'Joined the server', value: i.member.joinedTimestamp ? `<t:${Math.floor(i.member.joinedTimestamp / 1000)}:R>` : 'Unknown', inline: true },
+    )
+    .setTimestamp();
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('acc:approve').setStyle(ButtonStyle.Success).setLabel('Approve and send a token'),
+    new ButtonBuilder().setCustomId('acc:deny').setStyle(ButtonStyle.Secondary).setLabel('Turn down'),
+  );
+  const m = await c.send({ embeds: [e], components: [row] });
+  db.access[m.id] = { user: i.user.id, at: Date.now() };
+  db.accessOpen[i.user.id] = m.id;
+  save();
+  return reply(i, 'Sent', "Thanks. An admin will look at it, and you'll get a DM with your token if it's a yes.");
 }
 
 /* ---------- events ---------- */
