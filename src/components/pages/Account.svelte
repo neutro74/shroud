@@ -13,6 +13,9 @@
   import Status from '../profile/Status.svelte';
   import Brand from '../profile/Brand.svelte';
   import Switch from '../ui/Switch.svelte';
+  import Group from '../ui/Group.svelte';
+  import Row from '../ui/Row.svelte';
+  import Segmented from '../ui/Segmented.svelte';
   import Modal from '../ui/Modal.svelte';
   import { UserRound, Palette, Link2, MonitorSmartphone, RefreshCw, LogOut, Upload, Trash2, BadgeCheck, Plus, Eye, EyeOff, X, ShieldCheck, Check, Gamepad2 } from '@lucide/svelte';
 
@@ -177,64 +180,51 @@
     {#key section}
       <div class="sec" in:fly={{ y: 10, duration: 320, easing: cubicOut }}>
         {#if section === 'profile'}
-          <div class="split">
-            <div class="form">
-              <h3>Profile</h3>
-              <p class="lead">How you look to everyone on Veil.</p>
+          <div class="prof">
+            <header class="phd">
+              <span class="phi"><Palette size={20} strokeWidth={1.7} /></span>
+              <div><h1>Profile</h1><p>How you look to everyone on Veil.</p></div>
+            </header>
+            <div class="pgrid">
+              <div class="pform">
+                <Group title="Picture and banner">
+                  <Row label="Picture" desc="An image, animated GIF or WebP, or a short video, up to 10 MB.">
+                    <Avatar user={preview} size={36} />
+                    {#if draft.profile.avatar}<button class="btn ghost" onclick={() => (draft.profile.avatar = null)} use:tip={'Remove'} aria-label="Remove picture"><Trash2 size={14} /></button>{/if}
+                    <button class="btn" onclick={() => pick('avatar')} disabled={uploading === 'avatar'}><Upload size={14} /> {uploading === 'avatar' ? 'Uploading…' : 'Upload'}</button>
+                  </Row>
+                  <Row label="Banner" desc="Across the top of your card. Images, GIFs and videos all work.">
+                    {#if draft.profile.banner}<button class="btn ghost" onclick={() => (draft.profile.banner = null)} use:tip={'Remove'} aria-label="Remove banner"><Trash2 size={14} /></button>{/if}
+                    <button class="btn" onclick={() => pick('banner')} disabled={uploading === 'banner'}><Upload size={14} /> {uploading === 'banner' ? 'Uploading…' : 'Upload'}</button>
+                  </Row>
+                </Group>
 
-              <div class="grp">
-                <label class="lbl">Picture</label>
-                <div class="row">
-                  <Avatar user={preview} size={56} />
-                  <button class="btn" onclick={() => pick('avatar')} disabled={uploading === 'avatar'}><Upload size={14} /> {uploading === 'avatar' ? 'Uploading…' : 'Upload'}</button>
-                  {#if draft.profile.avatar}<button class="btn ghost" onclick={() => (draft.profile.avatar = null)}><Trash2 size={14} /> Remove</button>{/if}
-                </div>
-                <p class="hint">An image, an animated GIF or WebP, or a short MP4 or WebM video (up to 10 MB).</p>
+                <Group title="About you">
+                  <Row label="Display name" desc="Shown instead of your username.">
+                    <input class="field w" maxlength="32" bind:value={draft.display} aria-label="Display name" />
+                  </Row>
+                  <Row label="Pronouns">
+                    <input class="field w" maxlength="40" bind:value={draft.profile.pronouns} placeholder="Add your pronouns" aria-label="Pronouns" />
+                  </Row>
+                  <Row label="About me" desc={`${(draft.profile.bio ?? '').length} of 300 characters`} stack>
+                    <textarea class="field area" maxlength="300" rows="3" bind:value={draft.profile.bio} placeholder="Say something about yourself" aria-label="About me"></textarea>
+                  </Row>
+                </Group>
+
+                <Group title="Status">
+                  <Row label="Status" desc={draft.profile.status === 'invisible' ? 'You show as offline, but can still use everything.' : 'What others see next to your name.'}>
+                    <Segmented bind:value={() => draft.profile.status || 'online', (v) => (draft.profile.status = v)} options={STATUSES.map(([value, label]) => ({ value, label }))} />
+                  </Row>
+                  <Row label="Custom status" desc="A short line under your name.">
+                    <input class="field w" maxlength="80" bind:value={draft.profile.customStatus} placeholder="What are you up to?" aria-label="Custom status" />
+                  </Row>
+                </Group>
               </div>
 
-              <div class="grp">
-                <label class="lbl">Banner <span class="count">Images, GIFs and videos move here too</span></label>
-                <div class="row">
-                  <button class="btn" onclick={() => pick('banner')} disabled={uploading === 'banner'}><Upload size={14} /> {uploading === 'banner' ? 'Uploading…' : 'Upload image'}</button>
-                  {#if draft.profile.banner}<button class="btn ghost" onclick={() => (draft.profile.banner = null)}><Trash2 size={14} /> Remove</button>{/if}
-                </div>
-              </div>
-
-              <div class="two">
-                <div class="grp">
-                  <label class="lbl" for="dn">Display name</label>
-                  <input id="dn" class="field" maxlength="32" bind:value={draft.display} />
-                </div>
-                <div class="grp">
-                  <label class="lbl" for="pn">Pronouns</label>
-                  <input id="pn" class="field" maxlength="40" bind:value={draft.profile.pronouns} placeholder="Add your pronouns" />
-                </div>
-              </div>
-
-              <div class="grp">
-                <label class="lbl" for="bio">About me <span class="count">{(draft.profile.bio ?? '').length}/300</span></label>
-                <textarea id="bio" class="field area" maxlength="300" rows="4" bind:value={draft.profile.bio} placeholder="Say something about yourself"></textarea>
-              </div>
-
-              <div class="grp">
-                <label class="lbl">Status</label>
-                <div class="chips">
-                  {#each STATUSES as [v, label] (v)}
-                    <button class="chip" class:on={(draft.profile.status || 'online') === v} onclick={() => (draft.profile.status = v)}>
-                      <Status status={v} size={11} />{label}
-                    </button>
-                  {/each}
-                </div>
-                <div class="row" style="margin-top:8px">
-                  <input class="field grow" maxlength="80" bind:value={draft.profile.customStatus} placeholder="Custom status" />
-                </div>
-              </div>
-
-            </div>
-
-            <div class="preview">
-              <span class="plabel">Preview</span>
-              <ProfileCard user={preview} width={320} />
+              <aside class="pprev">
+                <span class="plabel">Preview</span>
+                <ProfileCard user={preview} width={300} />
+              </aside>
             </div>
           </div>
         {:else if section === 'account'}
@@ -250,7 +240,7 @@
             </div>
             <div class="grp">
               <label class="lbl" for="un">Username</label>
-              <div class="row">
+              <div class="line">
                 <input id="un" class="field grow" bind:value={username} spellcheck="false" />
                 <button class="btn" disabled={username === me.username} onclick={saveUsername}>Change</button>
               </div>
@@ -263,11 +253,11 @@
               <input class="field" type="password" autocomplete="current-password" placeholder="Current password" bind:value={pw.old} />
               <input class="field" type="password" autocomplete="new-password" placeholder="New password (6+ characters)" bind:value={pw.next} />
             </div>
-            <div class="row end"><button class="btn" disabled={!pw.old || pw.next.length < 6 || pw.busy} onclick={changePassword}>Change password</button></div>
+            <div class="line end"><button class="btn" disabled={!pw.old || pw.next.length < 6 || pw.busy} onclick={changePassword}>Change password</button></div>
           </div>
           <div class="panel">
             <h4>Sign out</h4>
-            <div class="row">
+            <div class="line">
               <button class="btn" onclick={logout}><LogOut size={14} /> Sign out here</button>
               <button class="btn danger" onclick={() => endSession(null, true).then(() => toast('Signed out everywhere else'))}>Sign out other devices</button>
             </div>
@@ -338,7 +328,7 @@
               </div>
             {/each}
           </div>
-          <div class="row">
+          <div class="line">
             <button class="btn" onclick={syncNow} disabled={account.sync.busy}><RefreshCw size={14} class={account.sync.busy ? 'spinning' : ''} /> Sync now</button>
             <span class="hint inline">{account.sync.error ? account.sync.error : account.sync.at ? `Last synced ${ago(account.sync.at)}` : ''}</span>
           </div>
@@ -362,7 +352,7 @@
       <div class="mh"><Brand kind={manual.kind} size={24} color={false} /><strong>{LINK_NAMES[manual.kind]}</strong></div>
       <p class="hint">Shown on your profile without a check, since it can't be verified here.</p>
       <input class="field" bind:value={manual.name} placeholder={manual.kind === 'website' ? 'example.com' : 'Your username there'} />
-      <div class="row end">
+      <div class="line end">
         <button class="btn ghost" onclick={() => (manual = null)}>Cancel</button>
         <button class="btn primary" disabled={!manual.name.trim()} onclick={saveManual}><Plus size={14} /> Add</button>
       </div>
@@ -423,21 +413,52 @@
     margin: 4px 0 22px;
     color: var(--muted);
   }
-  .split {
+  .phd {
     display: flex;
-    gap: 34px;
-    align-items: flex-start;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 4px;
   }
-  .form {
-    flex: 1;
+  .phi {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    flex: none;
+    border-radius: 15px;
+    background: color-mix(in srgb, var(--text) 6%, var(--bg));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 12%, transparent);
+  }
+  .phd h1 {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .phd p {
+    margin: 3px 0 0;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+  .pgrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 28px;
+    align-items: start;
+  }
+  .pform {
     min-width: 0;
   }
-  .preview {
+  .pprev {
     position: sticky;
-    top: 0;
+    top: 22px;
     display: flex;
     flex-direction: column;
     gap: 8px;
+    margin-top: 22px;
+  }
+  .field.w {
+    width: 240px;
   }
   .plabel {
     font-size: 11px;
@@ -466,13 +487,13 @@
     font-weight: 450;
     color: var(--faint);
   }
-  .row {
+  .line {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
   }
-  .row.end {
+  .line.end {
     justify-content: flex-end;
     margin-top: 10px;
   }
@@ -543,44 +564,6 @@
     inset: 0;
     opacity: 0;
     cursor: pointer;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 99px;
-    background: var(--surface2);
-    border: 1px solid var(--line);
-    color: var(--muted);
-    font-weight: 500;
-    transition:
-      background var(--t-fast),
-      color var(--t-fast),
-      border-color var(--t-fast),
-      transform var(--t) var(--spring);
-  }
-  .chip:hover {
-    color: var(--text);
-  }
-  .chip:active {
-    transform: scale(0.95);
-  }
-  .chip.on {
-    background: var(--text);
-    color: var(--bg);
-    border-color: transparent;
-  }
-  .chip i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
   }
   .themes {
     display: flex;
@@ -831,12 +814,17 @@
       transform: rotate(1turn);
     }
   }
-  @media (max-width: 1000px) {
-    .split {
-      flex-direction: column-reverse;
+  @media (max-width: 1180px) {
+    .pgrid {
+      grid-template-columns: minmax(0, 1fr);
     }
-    .preview {
+    .pprev {
       position: static;
+      order: -1;
+      align-items: center;
+    }
+    .plabel {
+      align-self: flex-start;
     }
   }
 </style>

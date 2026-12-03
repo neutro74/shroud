@@ -153,6 +153,9 @@
     margin: 0 auto;
     padding: 44px 40px 120px;
   }
+  .content:has(:global(.prof)) {
+    max-width: 1100px;
+  }
   .hd {
     display: flex;
     align-items: center;

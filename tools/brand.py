@@ -101,32 +101,41 @@ def mix(a, b, t):
 SKY = ('#0a0a0a', '#111111')
 LAYERS = [mix('#111111', '#ededed', k) for k in (0.04, 0.07, 0.1, 0.135, 0.17)]
 
-def wave_path(w, h, base, amp, rnd, reps=2):
-    # A sum of a few sines that repeats every w pixels, so a copy of it scrolled by w lines up exactly.
-    terms = [(c, rnd.uniform(0, 2 * math.pi), wt) for c, wt in ((1, 1.0), (2, 0.55), (3, 0.3), (5, 0.12))]
-    norm = sum(t[2] for t in terms)
-    f = lambda x: sum(wt * math.sin(2 * math.pi * c * x / w + ph) for c, ph, wt in terms) / norm
-    step = w / 160
-    pts = [(i * step, h * (base + f(i * step) * amp)) for i in range(int(160 * reps) + 1)]
-    d = f'M0 {h}L' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + f'L{pts[-1][0]:.1f} {h}Z'
-    return d
+LOOP = 12  # seconds: the animated banner repeats exactly after this
 
-def waves(w, h, seed, animate=False):
+def bands(seed):
+    # Each band is a few sines that repeat across the width; each sine moves a whole number of its own wavelengths
+    # every LOOP seconds, so the waves change shape as they roll and still come back to where they started.
     rnd = random.Random(seed)
-    out = ''
     n = len(LAYERS)
-    for i, col in enumerate(LAYERS):
+    out = []
+    for i in range(n):
         k = i / (n - 1)
-        d = wave_path(w, h, 0.56 + k * 0.34, 0.05 + k * 0.035, rnd, 2 if animate else 1)
-        if animate:
-            dur = 70 - k * 34
-            way = 'normal' if i % 2 else 'reverse'
-            out += f'<g style="animation:roll {dur:.0f}s linear infinite {way}"><path d="{d}" fill="{col}"/></g>'
-        else:
-            out += f'<path d="{d}" fill="{col}"/>'
+        way = 1 if i % 2 else -1
+        terms = [(c, rnd.uniform(0, 2 * math.pi), wt, way * (1 if j % 2 == 0 else 2)) for j, (c, wt) in enumerate(((2, 1.0), (3, 0.6), (4, 0.35), (6, 0.15)))]
+        out.append((0.56 + k * 0.34, 0.05 + k * 0.035, terms))
     return out
 
-def banner(w, h, animate=False, seed=7):
+def wave_path(w, h, band, t=0.0, pts=96):
+    base, amp, terms = band
+    norm = sum(x[2] for x in terms)
+    f = lambda x: sum(wt * math.sin(2 * math.pi * (c * x / w - n * t / LOOP) + ph) for c, ph, wt, n in terms) / norm
+    step = w / pts
+    xy = [(i * step, h * (base + f(i * step) * amp)) for i in range(pts + 1)]
+    return f'M0 {h}L' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in xy) + f'L{w} {h}Z'
+
+def waves(w, h, seed, animate=False, t=0.0):
+    out = ''
+    for band, col in zip(bands(seed), LAYERS):
+        if animate:
+            # The same loop as the GIF, as SMIL so it plays inside an <img> too (GitHub's README included).
+            frames = ';'.join(wave_path(w, h, band, LOOP * j / 48, 72) for j in range(49))
+            out += f'<path d="{wave_path(w, h, band, 0, 72)}" fill="{col}"><animate attributeName="d" dur="{LOOP}s" repeatCount="indefinite" values="{frames}"/></path>'
+        else:
+            out += f'<path d="{wave_path(w, h, band, t)}" fill="{col}"/>'
+    return out
+
+def banner(w, h, animate=False, seed=7, t=None):
     defs = f'<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{SKY[0]}"/><stop offset="1" stop-color="{SKY[1]}"/></linearGradient>'
     size = h * 0.2
     lw, lh, lbody = lockup(INK, size)
@@ -135,16 +144,21 @@ def banner(w, h, animate=False, seed=7):
     tx, ty = (w - TW * tscale) / 2, ly + lh + h * 0.1
     style = ''
     if animate:
-        style = (f'@keyframes roll{{to{{transform:translateX(-{w}px)}}}}'
-                 '.lk{animation:fl 5s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}'
-                 '.tg{animation:in 1.6s ease-out both .3s}@keyframes in{from{opacity:0;transform:translateY(10px)}}')
-    body = (f'<rect width="{w}" height="{h}" fill="url(#sky)"/>' + waves(w, h, seed, animate)
-            + f'<g class="lk"><g transform="translate({lx:.1f} {ly:.1f})">{lbody}</g></g>'
-            + f'<g class="tg"><path d="{TD}" fill="#a1a1aa" transform="translate({tx:.1f} {ty:.1f}) scale({tscale})"/></g>')
+        style = '.lk{animation:fl 6s ease-in-out infinite}@keyframes fl{50%{transform:translateY(-6px)}}'
+    # A single frame of the animation (for the GIF): the waves at time t, and the lockup where its float has it.
+    lift = 0 if t is None else -3 * (1 - math.cos(2 * math.pi * t / 6))
+    body = (f'<rect width="{w}" height="{h}" fill="url(#sky)"/>' + waves(w, h, seed, animate, t or 0.0)
+            + f'<g class="lk"><g transform="translate({lx:.1f} {ly + lift:.1f})">{lbody}</g></g>'
+            + f'<path d="{TD}" fill="#a1a1aa" transform="translate({tx:.1f} {ty:.1f}) scale({tscale})"/>')
     return svg(w, h, body, defs, style)
 write('banner.svg', banner(1280, 640))
 write('banner-wide.svg', banner(1600, 400, seed=11))
 write('banner-animated.svg', banner(1280, 640, animate=True))
+FRAMES = os.path.join(os.path.dirname(OUT), 'build', 'banner-frames')
+os.makedirs(FRAMES, exist_ok=True)
+for j in range(LOOP * 15):
+    with open(os.path.join(FRAMES, f'f{j:03d}.svg'), 'w') as fh:
+        fh.write(banner(1280, 640, seed=7, t=j / 15))
 
 # The mark, animated: it floats, sways a little at the hem, and its eye-slit blinks now and then.
 anim_style = ('.f{animation:float 4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-1.6px)}}'

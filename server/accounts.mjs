@@ -190,6 +190,18 @@ function inviteCode() {
   return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`;
 }
 
+export function makeInvite({ role, maxUses = 1, expiresDays = 0, note = '', by = null, via = '' }) {
+  role = ROLES.has(role) ? role : 'member';
+  maxUses = Math.max(0, Math.min(1000, Math.floor(Number(maxUses))));
+  const days = Number(expiresDays || 0);
+  const code = inviteCode();
+  q('INSERT INTO invites (code, note, role, max_uses, uses, expires, created, by) VALUES (?, ?, ?, ?, 0, ?, ?, ?)').run(
+    code, text(note, 80), role, maxUses, days > 0 ? Date.now() + days * 864e5 : 0, Date.now(), by,
+  );
+  audit(by, 'invite', `${code} (${role}, ${maxUses || '∞'} uses)${via ? ` ${via}` : ''}`);
+  return q('SELECT * FROM invites WHERE code = ?').get(code);
+}
+
 function takeInvite(code) {
   const c = String(code || '').trim();
   if (RELAY_KEY && c === RELAY_KEY) return { code: null, role: 'admin' };
@@ -394,17 +406,7 @@ export const routes = {
 
   'GET /admin/invites': () => ({ invites: q('SELECT i.*, u.username AS by_name FROM invites i LEFT JOIN users u ON u.id = i.by ORDER BY i.created DESC').all() }),
 
-  'POST /admin/invites': ({ user, body }) => {
-    const role = ROLES.has(body.role) ? body.role : 'member';
-    const maxUses = Math.max(0, Math.min(1000, Math.floor(Number(body.maxUses ?? 1))));
-    const days = Number(body.expiresDays || 0);
-    const code = inviteCode();
-    q('INSERT INTO invites (code, note, role, max_uses, uses, expires, created, by) VALUES (?, ?, ?, ?, 0, ?, ?, ?)').run(
-      code, text(body.note, 80), role, maxUses, days > 0 ? Date.now() + days * 864e5 : 0, Date.now(), user.id,
-    );
-    audit(user.id, 'invite', `${code} (${role}, ${maxUses || '∞'} uses)`);
-    return { invite: q('SELECT * FROM invites WHERE code = ?').get(code) };
-  },
+  'POST /admin/invites': ({ user, body }) => ({ invite: makeInvite({ ...body, by: user.id }) }),
 
   'POST /admin/invites/revoke': ({ user, body }) => {
     q('UPDATE invites SET revoked = 1 WHERE code = ?').run(String(body.code || ''));

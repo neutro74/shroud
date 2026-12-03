@@ -7,7 +7,7 @@ import { join, extname, normalize, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { server as wisp, logging } from '@mercuryworkshop/wisp-js/server';
 import { httpRelay, stats } from './http-relay.mjs';
-import { resolveKey, mediaInfo } from './accounts.mjs';
+import { resolveKey, mediaInfo, makeInvite } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
 import { serveArt } from './art.mjs';
 import { serveStream, serveDownload, servePic } from './youtube.mjs';
@@ -143,20 +143,41 @@ const server = http.createServer((req, res) => {
   if (art && req.method === 'GET') return void serveArt(art[1], art[2], req, res);
   const link = /^\/wisp\/link\/([a-z]+)\/return$/.exec(url.pathname);
   if (link && req.method === 'GET') return void linkReturn(link[1], url, res);
-  // The newest published version, for the permanent link (launcher/index.html) and open copies of Shroud.
-  // tools/release.sh writes it after each release.
-  // For the Discord bot on this machine: is a Discord account linked (and verified) to a Veil account? Only from this
-  // machine itself (not through Funnel, which adds X-Forwarded-For), and only with the bot's key (BOT_KEY).
-  const bot = /^\/wisp\/internal\/discord\/(\d{5,25})$/.exec(url.pathname);
-  if (bot && req.method === 'GET') {
+  // For the Discord bot on this machine. Only from this machine itself (not through Funnel, which adds
+  // X-Forwarded-For), and only with the bot's key (BOT_KEY).
+  if (url.pathname.startsWith('/wisp/internal/')) {
     const key = String(req.headers['x-bot-key'] ?? '');
     const want = process.env.BOT_KEY ?? '';
     const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
     if (!local || !want || key.length !== want.length || !timingSafeEqual(Buffer.from(key), Buffer.from(want))) return void res.writeHead(403).end();
-    const row = q("SELECT u.username, u.display, l.verified FROM links l JOIN users u ON u.id = l.user WHERE l.kind = 'discord' AND l.ext_id = ? AND u.disabled = 0 ORDER BY l.verified DESC LIMIT 1").get(bot[1]);
-    res.writeHead(200, { 'content-type': 'application/json' });
-    return void res.end(JSON.stringify(row ? { linked: true, verified: !!row.verified, username: row.username, display: row.display } : { linked: false }));
+    const reply = (code, body) => (res.writeHead(code, { 'content-type': 'application/json' }), res.end(JSON.stringify(body)));
+    const linked = (discordId) =>
+      q("SELECT u.id, u.username, u.display, u.role, l.verified FROM links l JOIN users u ON u.id = l.user WHERE l.kind = 'discord' AND l.ext_id = ? AND u.disabled = 0 ORDER BY l.verified DESC LIMIT 1").get(String(discordId));
+    // Is a Discord account linked (and verified) to a Veil account?
+    const who = /^\/wisp\/internal\/discord\/(\d{5,25})$/.exec(url.pathname);
+    if (who && req.method === 'GET') {
+      const row = linked(who[1]);
+      return void reply(200, row ? { linked: true, verified: !!row.verified, username: row.username, display: row.display } : { linked: false });
+    }
+    // A new access token, made for a Veil admin whose Discord is verified as theirs.
+    if (url.pathname === '/wisp/internal/invite' && req.method === 'POST') return void (async () => {
+      let raw = '';
+      for await (const c of req) if ((raw += c).length > 4096) return void res.writeHead(413).end();
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return void reply(400, { error: 'bad request' });
+      }
+      const row = /^\d{5,25}$/.test(String(body.discord)) ? linked(body.discord) : null;
+      if (!row?.verified || row.role !== 'admin') return void reply(403, { error: 'not a Veil admin' });
+      const inv = makeInvite({ role: 'member', maxUses: body.uses, expiresDays: body.days, note: body.note, by: row.id, via: 'from Discord' });
+      reply(200, { code: inv.code, uses: inv.max_uses, expires: inv.expires, by: row.username });
+    })().catch(() => res.headersSent || res.writeHead(500).end());
+    return void res.writeHead(404).end();
   }
+  // The newest published version, for the permanent link (launcher/index.html) and open copies of Shroud.
+  // tools/release.sh writes it after each release.
   if (url.pathname === '/wisp/latest') {
     let body = '{}';
     try {

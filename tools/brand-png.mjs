@@ -40,7 +40,18 @@ for (let i = 0; i < N; i++) {
   await page.evaluate((t) => document.getAnimations().forEach((a) => ((a.currentTime = t), a.pause())), (i * 4000) / N);
   await page.screenshot({ path: join(tmp, `f${String(i).padStart(3, '0')}.png`) });
 }
+// The animated banner as a GIF, from the frames tools/brand.py wrote (15 a second over its 12 second loop).
+const FR = new URL('../build/banner-frames/', import.meta.url).pathname;
+const bp = await browser.newPage({ viewport: { width: 1280, height: 640 } });
+const btmp = join(B, '.bframes');
+mkdirSync(btmp, { recursive: true });
+for (const f of readdirSync(FR).filter((f) => f.endsWith('.svg')).sort()) {
+  await bp.setContent(`<html><body style="margin:0">${readFileSync(join(FR, f), 'utf8')}</body></html>`);
+  await bp.screenshot({ path: join(btmp, f.replace('.svg', '.png')) });
+}
 await browser.close();
+execFileSync('magick', ['-delay', '6.67', '-loop', '0', join(btmp, 'f*.png'), '-resize', '960x480', '-dither', 'None', '-colors', '48', '-layers', 'Optimize', join(B, 'banner-animated.gif')]);
+rmSync(btmp, { recursive: true });
 execFileSync('magick', ['-delay', '3.33', '-loop', '0', join(tmp, 'f*.png'), '-layers', 'Optimize', join(B, 'mark-animated.gif')]);
 rmSync(tmp, { recursive: true });
 

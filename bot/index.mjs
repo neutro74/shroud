@@ -202,6 +202,14 @@ const commands = [
     .addStringOption((o) => o.setName('title').setDescription('Headline').setRequired(true).setMaxLength(200))
     .addStringOption((o) => o.setName('text').setDescription('The announcement (use \\n for new lines)').setRequired(true).setMaxLength(3500))
     .addStringOption((o) => o.setName('ping').setDescription('Who to ping').addChoices({ name: 'Nobody', value: 'none' }, { name: 'Updates role', value: 'Updates' }, { name: 'Events role', value: 'Events' }, { name: 'Everyone', value: 'everyone' })),
+  new SlashCommandBuilder()
+    .setName('token')
+    .setDescription('Make a Veil access token (Veil admins only)')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .addUserOption((o) => o.setName('for').setDescription('DM the token to this person'))
+    .addIntegerOption((o) => o.setName('uses').setDescription('How many accounts it can make (default 1)').setMinValue(1).setMaxValue(100))
+    .addIntegerOption((o) => o.setName('days').setDescription('Days until it expires (default 7)').setMinValue(1).setMaxValue(90))
+    .addStringOption((o) => o.setName('note').setDescription('A note for the admin list, e.g. who it is for').setMaxLength(80)),
   new SlashCommandBuilder().setName('resync').setDescription('Re-post or update the info messages (welcome, rules, roles, applications)').setDefaultMemberPermissions(PermissionFlagsBits.Administrator),
 ].map((c) => c.toJSON());
 
@@ -228,7 +236,7 @@ const handlers = {
       '`/lfg` find people to play with',
       `\`/solved\` close your post in ${ch('help')} or ${ch('bugs')} once it's sorted`,
     ];
-    if (isMod(i.member)) lines.push('', '**Staff**', '`/warn`, `/warnings`, `/clearwarnings`, `/timeout`, `/untimeout`, `/purge`, `/slowmode`, `/announce`, `/resync`');
+    if (isMod(i.member)) lines.push('', '**Staff**', '`/warn`, `/warnings`, `/clearwarnings`, `/timeout`, `/untimeout`, `/purge`, `/slowmode`, `/announce`, `/token`, `/resync`');
     return reply(i, 'What I can do', lines.join('\n'));
   },
 
@@ -370,6 +378,43 @@ const handlers = {
     const m = await c.send({ content, embeds: [e], allowedMentions: { parse: ping === 'everyone' ? ['everyone'] : [], roles: r ? [r.id] : [] } });
     if (c.type === ChannelType.GuildAnnouncement) await m.crosspost().catch(() => {});
     return reply(i, 'Posted', `In <#${c.id}>.`);
+  },
+
+  async token(i) {
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const to = i.options.getUser('for');
+    const uses = i.options.getInteger('uses') ?? 1;
+    const days = i.options.getInteger('days') ?? 7;
+    const note = i.options.getString('note') ?? (to ? `Discord: ${to.username}` : `Discord, by ${i.user.username}`);
+    let r;
+    try {
+      const res = await fetch(`${VEIL_URL}/wisp/internal/invite`, {
+        method: 'POST',
+        headers: { 'x-bot-key': BOT_KEY, 'content-type': 'application/json' },
+        body: JSON.stringify({ discord: i.user.id, uses, days, note }),
+        signal: AbortSignal.timeout(8000),
+      });
+      r = { status: res.status, ...(await res.json().catch(() => ({}))) };
+    } catch {
+      r = null;
+    }
+    if (!r) return i.editReply({ embeds: [embed("Can't make one right now", "Veil's server didn't answer. Try again in a bit.")] });
+    if (r.status === 403) return i.editReply({ embeds: [embed('Veil admins only', 'Your Discord needs to be connected to a Veil admin account first: in Veil, **Settings**, then **Connections**, then **Connect** Discord.')] });
+    if (!r.code) return i.editReply({ embeds: [embed('Something went wrong', "The token wasn't made. Try again.")] });
+    const until = r.expires ? `<t:${Math.floor(r.expires / 1000)}:R>` : 'never';
+    const terms = `Works for ${r.uses === 1 ? 'one account' : `${r.uses} accounts`}, expires ${until}.`;
+    let sent = '';
+    if (to) {
+      const dm = embed('Your Veil access token', `\`\`\`${r.code}\`\`\`Open Veil, choose **Create account**, and enter this as the access token. ${terms}`);
+      const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(VEIL_LINK));
+      sent = (await to.send({ embeds: [dm], components: [row] }).then(() => true).catch(() => false)) ? `\n\nSent to <@${to.id}> in a DM.` : `\n\n<@${to.id}> doesn't take DMs, so pass it on yourself.`;
+    }
+    await log('Access token made', `By <@${i.user.id}> (Veil: ${r.by})${to ? ` for <@${to.id}>` : ''}`, [
+      { name: 'Token', value: `${r.code.slice(0, 4)}-••••-••••`, inline: true },
+      { name: 'Uses', value: String(r.uses), inline: true },
+      { name: 'Expires', value: until, inline: true },
+    ]);
+    return i.editReply({ embeds: [embed('Access token', `\`\`\`${r.code}\`\`\`${terms}${sent}`)] });
   },
 
   async resync(i) {

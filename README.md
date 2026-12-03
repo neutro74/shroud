@@ -81,7 +81,8 @@ the Discord server: release notes, roles, help and moderation.
 
 ## Brand
 
-Logos, banners and an animated mark are in [`brand/`](brand), in white and black, as SVG and PNG.
+Logos, banners and an animated mark are in [`brand/`](brand), in white and black, as SVG and PNG, with GIFs of the
+animated banner and mark.
 
 <p>
   <img src="brand/tile-dark.png" alt="" width="88">

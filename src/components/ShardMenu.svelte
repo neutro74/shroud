@@ -65,6 +65,8 @@
   let wheelSum = 0;
   function wheel(e) {
     e.preventDefault();
+    // Scrolling means switching, not opening the menu.
+    if (!open) clearTimeout(timer);
     const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
     wheelSum += d;
     if (Date.now() < wheelLock || Math.abs(wheelSum) < 30) return;
@@ -126,7 +128,7 @@
 <svelte:window onkeydown={onKey} />
 <svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
 
-<div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} role="presentation"></div>
+<div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} onclick={show} onwheel={wheel} role="presentation"></div>
 {#if !open}
   <button class="dots" onclick={show} onwheel={wheel} aria-label="Shards" transition:fade={{ duration: 200 }}>
     {#each shards as sh, i (sh.id)}<i class:on={i === here}></i>{/each}
@@ -216,7 +218,8 @@
     width: 320px;
     translate: -50% 0;
     height: 6px;
-    z-index: 860;
+    /* Above the dots, which sit at the bottom too: their lower part is the hot edge. */
+    z-index: 862;
   }
   /* Where the Shards menu lives: a dot for each Shard, the one you're on a little bigger. Click for the menu, scroll
      over them to switch. */
