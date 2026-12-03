@@ -3,7 +3,7 @@
 // looking-for-group posts and moderator applications, and helps moderate (warnings, timeouts, a mod log).
 //
 // Environment: DISCORD_TOKEN, GUILD_ID, VEIL_URL (the Veil server, e.g. http://127.0.0.1:8790), BOT_KEY (shared
-// with the Veil server, for /verify), VEIL_LINK (optional: the link to open Veil, shown in /veil and release notes),
+// with the Veil server, for /verify), VEIL_LINK (optional: the link to open Veil; the permanent one by default),
 // DATA_DIR (where bot.json is kept).
 import {
   Client,
@@ -26,9 +26,10 @@ import {
 } from 'discord.js';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
-import { panels, FAQ, COLOR, GITHUB } from './panels.mjs';
+import { panels, FAQ, COLOR, GITHUB, LINK } from './panels.mjs';
+const VEIL_LINK = process.env.VEIL_LINK || LINK;
 
-const { DISCORD_TOKEN, GUILD_ID, BOT_KEY = '', VEIL_LINK = '' } = process.env;
+const { DISCORD_TOKEN, GUILD_ID, BOT_KEY = '' } = process.env;
 const VEIL_URL = (process.env.VEIL_URL || 'http://127.0.0.1:8790').replace(/\/$/, '');
 const DATA_DIR = process.env.DATA_DIR || './data';
 if (!DISCORD_TOKEN || !GUILD_ID) throw new Error('DISCORD_TOKEN and GUILD_ID are needed');

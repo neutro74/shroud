@@ -7,9 +7,13 @@
   import { account } from '../../lib/account.svelte.js';
   import { newTab } from '../../lib/tabs.svelte.js';
   import { go } from '../../lib/shards.js';
-  import { ArrowUpRight } from '@lucide/svelte';
+  import { toast } from '../../lib/state.svelte.js';
+  import { ArrowUpRight, Link, Copy } from '@lucide/svelte';
 
   const GITHUB = 'https://github.com/neutro74/veil';
+  // Always opens the newest version.
+  const LINK = 'https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html';
+  const copy = () => navigator.clipboard.writeText(LINK).then(() => toast('Link copied', { icon: 'check' }));
   const discord = $derived(account.links?.discord || null);
   // Opened as a Veil tab, so it goes through the proxy like everything else.
   const open = (url) => (newTab(url), go('browse'));
@@ -22,6 +26,9 @@
 </Group>
 
 <Group title="Links">
+  <Row label="Veil link" desc="Always opens the newest version. Bookmark it, or share it.">
+    <button class="link" onclick={copy}><Link size={15} /> Copy link <Copy size={13} /></button>
+  </Row>
   <Row label="GitHub" desc="The code, how it works, and how to run your own.">
     <button class="link" onclick={() => open(GITHUB)}><Brand kind="github" size={15} color={false} /> neutro74/veil <ArrowUpRight size={13} /></button>
   </Row>

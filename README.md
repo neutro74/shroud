@@ -1,6 +1,7 @@
 <p align="center"><img src="brand/banner-animated.svg" alt="Veil" width="100%"></p>
 
 <p align="center">
+  <a href="https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html"><b>Open Veil</b></a> ·
   <a href="https://discord.gg/BQ9UysgJbr">Discord</a> ·
   <a href="#run-it-yourself">Run it yourself</a> ·
   <a href="LICENSE">AGPL-3.0</a>
@@ -8,6 +9,8 @@
 
 Veil is a private web browser and desktop that runs in a single browser tab. It browses through a proxy, so the
 network you're on only ever sees one site. Around the browser it has apps, chat with voice, games and an assistant.
+
+To use it, open **[Veil](https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html)**. That link always has the newest version, so it's the one to bookmark.
 
 <p align="center"><img src="brand/screens/home.png" alt="Veil" width="100%"></p>
 

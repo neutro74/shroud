@@ -5,6 +5,8 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'disc
 
 export const COLOR = 0xe4e4e7;
 export const GITHUB = 'https://github.com/neutro74/veil';
+// The permanent link: always opens the newest version.
+export const LINK = 'https://cdn.staticdelivr.com/gh/neutro74/veil/go/index.html';
 
 // ch(name) gives a channel mention for a channel by its name.
 export function panels({ ch, role }) {
@@ -20,7 +22,7 @@ export function panels({ ch, role }) {
             "Veil is a private web browser and desktop that runs in a single browser tab. It browses through a proxy, so the network you're on only sees one site, and around that it has a home screen of widgets, apps, chat with voice, games and an assistant.",
           )
           .addFields(
-            { name: 'Getting started', value: `Read the rules in ${ch('rules')}, then say hi in ${ch('general')}.` },
+            { name: 'Getting started', value: `Open Veil with the button below (bookmark it; it always has the newest version). Read the rules in ${ch('rules')}, then say hi in ${ch('general')}.` },
             {
               name: 'Where things go',
               value: [`${ch('help')} for questions about using Veil`, `${ch('bugs')} when something is broken`, `${ch('suggestions')} for ideas`, `${ch('showcase')} to show off your setup`, `${ch('updates')} for release notes`].join('\n'),
@@ -33,7 +35,12 @@ export function panels({ ch, role }) {
             { name: 'The bot', value: 'Type `/` to see what it can do: `/faq` for quick answers, `/status` to see if Veil is up, `/lfg` to find people to play with.' },
           ),
       ],
-      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Code and how to run your own').setURL(GITHUB))],
+      components: [
+        new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open Veil').setURL(LINK),
+          new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Code and how to run your own').setURL(GITHUB),
+        ),
+      ],
     },
     {
       key: 'roles',
