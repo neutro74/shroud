@@ -195,6 +195,22 @@ export function httpRelay({ origins }) {
       return reply(res, cors, ks, { s: 200, t: 'OK', h: [['content-type', 'application/x-ndjson']] }, out.stream);
     }
 
+    // A name lookup, for clients that open their own connections through the Wisp relay (which has no DNS), such
+    // as Veil Linux's network: public IPv4 addresses only, like everything else the relay reaches.
+    if (meta.u === 'shroud-dns:lookup') {
+      let name = '';
+      try {
+        name = String(JSON.parse(body.toString('utf8')).name ?? '');
+      } catch {}
+      const answer = (json) => reply(res, cors, ks, { s: 200, t: '', h: [['content-type', 'application/json']] }, Readable.from([JSON.stringify(json)]));
+      if (!/^(?=.{1,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)*[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.?$/i.test(name)) return answer({ error: 'ENOTFOUND' });
+      return dns.lookup(name, { all: true, family: 4 }, (err, list) => {
+        if (err) return answer({ error: err.code === 'ENOTFOUND' || err.code === 'ENODATA' ? 'ENOTFOUND' : 'SERVFAIL' });
+        const addrs = [...new Set(list.map((a) => a.address).filter((a) => !isBlocked(a)))];
+        answer(addrs.length ? { addrs } : { error: 'ENOTFOUND' });
+      });
+    }
+
     // WebSockets carried over these requests (http-sockets.mjs).
     const ws = /^shroud-ws:(open|poll|send|close)$/.exec(String(meta.u));
     if (ws) {
