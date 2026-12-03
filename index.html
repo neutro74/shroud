@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Veil</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cstyle%3Epath%7Bfill:%231e1d29%7D%40media (prefers-color-scheme:dark)%7Bpath%7Bfill:%23ecedf6%7D%7D%3C/style%3E%3Cpath d=%22M16 3.5C21.25 3.5 25 7.9 25 13.4V22.5C25 24.6 25.4 26.4 26.2 28.2C24.4 29.3 22 28.6 20.8 26.6C19.6 28.4 18 29.2 16 29.2C14 29.2 12.4 28.4 11.2 26.6C10 28.6 7.6 29.3 5.8 28.2C6.6 26.4 7 24.6 7 22.5V13.4C7 7.9 10.75 3.5 16 3.5ZM10.8 14.4A1.7 2.3 0 1 0 14.2 14.4A1.7 2.3 0 1 0 10.8 14.4ZM17.8 14.4A1.7 2.3 0 1 0 21.2 14.4A1.7 2.3 0 1 0 17.8 14.4Z%22 fill-rule=%22evenodd%22/%3E%3C/svg%3E">
+<style>
+  html, body { margin: 0; height: 100%; background: #0c0d12; color: #9c9eb0; font: 13px system-ui, sans-serif; }
+  body { display: grid; place-items: center; }
+  .g { width: 34px; height: 34px; animation: p 1.2s ease-in-out infinite; }
+  @keyframes p { 50% { opacity: .45; transform: scale(.92); } }
+</style>
+</head>
+<body>
+<svg class="g" viewBox="0 0 32 32" aria-label="Opening Veil"><path d="M16 3.5C21.25 3.5 25 7.9 25 13.4V22.5C25 24.6 25.4 26.4 26.2 28.2C24.4 29.3 22 28.6 20.8 26.6C19.6 28.4 18 29.2 16 29.2C14 29.2 12.4 28.4 11.2 26.6C10 28.6 7.6 29.3 5.8 28.2C6.6 26.4 7 24.6 7 22.5V13.4C7 7.9 10.75 3.5 16 3.5ZM10.8 14.4A1.7 2.3 0 1 0 14.2 14.4A1.7 2.3 0 1 0 10.8 14.4ZM17.8 14.4A1.7 2.3 0 1 0 21.2 14.4A1.7 2.3 0 1 0 17.8 14.4Z" fill="#e9e9f1" fill-rule="evenodd"/></svg>
+<script>
+  // The permanent link: asks the Pi which version of Veil is newest and opens it. This page never
+  // changes, so the link never does. Without an answer it opens the last version it knew.
+  var LATEST = 'https://homelab.tail40e4e3.ts.net/wisp/latest';
+  var FALLBACK = 'https://cdn.staticdelivr.com/gh/neutro74/veil/v0.51/index.html';
+  var KEY = 'shroud:latest-url';
+  var done = false;
+  function known() {
+    try { return localStorage.getItem(KEY) || FALLBACK; } catch (e) { return FALLBACK; }
+  }
+  function go(url) {
+    if (done) return;
+    done = true;
+    location.replace(url + location.hash);
+  }
+  setTimeout(function () { go(known()); }, 4000);
+  fetch(LATEST, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      var ok = j && typeof j.url === 'string' && new URL(j.url).origin === location.origin;
+      if (ok) { try { localStorage.setItem(KEY, j.url); } catch (e) {} }
+      go(ok ? j.url : known());
+    })
+    .catch(function () { go(known()); });
+</script>
+</body>
+</html>
