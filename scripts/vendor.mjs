@@ -119,6 +119,8 @@ const vmBuild = process.env.VEIL_VM_BUILD || join(root, '..', 'unkernel', 'web',
 const vmOut = join(root, 'public', 'vm');
 rmSync(vmOut, { recursive: true, force: true });
 if (existsSync(join(vmBuild, 'desktop.html'))) {
+  if (/(?:src|href)="\/assets\//.test(readFileSync(join(vmBuild, 'desktop.html'), 'utf8')))
+    throw new Error(`vendor: ${vmBuild} was built for the site's root; build it with: pnpm exec vite build --base ./`);
   const want = new Set(['desktop.html']);
   const queue = ['desktop.html'];
   while (queue.length) {
