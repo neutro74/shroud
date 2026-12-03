@@ -2,7 +2,8 @@
 //   16-byte nonce, then (XOR'd with a key stream from the relay key and nonce) a 4-byte length, a JSON
 //   description { u, m, h } and the body. The answer is a 4-byte length, JSON { s, t, h } and the body,
 //   under the same key stream, so a filter that decrypts the connection sees neither the site nor the page.
-// It refuses the same destinations as the Wisp relay: private, loopback and tailnet addresses, low ports.
+// It refuses the same destinations as the Wisp relay: private, loopback and tailnet addresses, and the ports an
+// admin blocked (netpolicy.mjs).
 // Bodies travel compressed: gzip, deflate or brotli from the site passes straight through for the page to
 // unpack, and uncompressed text is gzipped here, since the relay's own replies cannot be compressed.
 // The address shroud-ai:chat goes to the assistant (ai.mjs) and shroud-api:/… to Shroud's API (api.mjs).
@@ -18,6 +19,7 @@ import { Transform, Readable } from 'node:stream';
 import { aiChat } from './ai.mjs';
 import { handleApi } from './api.mjs';
 import { socketCall } from './http-sockets.mjs';
+import { portBlocked } from './netpolicy.mjs';
 
 export const stats = (globalThis.shroudStats = { pages: 0, api: 0, ai: 0, sockets: 0, since: Date.now() });
 
@@ -126,7 +128,7 @@ const OWN = (() => {
 function socketCheck(ip) {
   const check = (target) => {
     const port = Number(target.port || (target.protocol === 'wss:' ? 443 : 80));
-    if (port !== 80 && port !== 443 && port < 1024) return 'port not allowed';
+    if (portBlocked(port)) return 'port not allowed';
     const host = target.hostname.replace(/^\[|\]$/g, '');
     if (host === OWN) return null;
     if (net.isIP(host) && isBlocked(host)) return `${host} is not a public address`;
@@ -231,7 +233,7 @@ export function httpRelay({ origins }) {
     }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') return fail(400, 'only http and https');
     const port = Number(target.port || (target.protocol === 'https:' ? 443 : 80));
-    if (port !== 80 && port !== 443 && port < 1024) return fail(403, 'port not allowed');
+    if (portBlocked(port)) return fail(403, 'port not allowed');
     const host = target.hostname.replace(/^\[|\]$/g, '');
     if (net.isIP(host) && isBlocked(host)) return fail(403, `${host} is not a public address`);
 

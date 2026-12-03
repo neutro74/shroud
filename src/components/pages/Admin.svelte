@@ -24,7 +24,7 @@
   let invites = $state([]);
   let users = $state([]);
   let auditItems = $state([]);
-  let config = $state({ announcement: null, features: {}, links: {} });
+  let config = $state({ announcement: null, features: {}, links: {}, network: { udp: true, blockedPorts: [] } });
 
   const NAV = $derived([
     { id: 'overview', label: 'Overview', icon: Gauge },
@@ -121,6 +121,20 @@
     config = await api('POST', '/admin/config', { announcement: clear ? null : { text: annText, tone: annTone } });
     account.announcement = config.announcement;
     toast(clear ? 'Announcement removed' : 'Announcement posted', { icon: 'check' });
+  }
+  // Site settings › Network: UDP and blocked ports for both relays.
+  const portsText = (p) => (p ?? []).map((x) => (Array.isArray(x) ? x.join('-') : x)).join(', ');
+  let blockedPorts = $state('');
+  $effect(() => {
+    blockedPorts = portsText(config.network?.blockedPorts);
+  });
+  async function saveNetwork(change, done) {
+    try {
+      config = await api('POST', '/admin/config', { network: change });
+      toast(done, { icon: 'check' });
+    } catch (e) {
+      toast(e.message, { icon: 'alert' });
+    }
   }
   let discordLink = $state('');
   $effect(() => {
@@ -329,6 +343,19 @@
               <div class="row">
                 <input class="field" bind:value={discordLink} placeholder="https://discord.gg/…" spellcheck="false" />
                 <button class="btn primary" disabled={(discordLink.trim() || null) === (config.links?.discord ?? null)} onclick={saveLinks}>Save</button>
+              </div>
+            </div>
+            <div class="panel">
+              <h4>Network</h4>
+              <p class="hint">What pages and Veil Linux can reach through the relay. Private and home-network addresses are always refused.</p>
+              <div class="srow">
+                <div><strong>UDP</strong><span>Games, voice and video calls, and faster sites over QUIC.</span></div>
+                <Switch checked={config.network?.udp !== false} onchange={(v) => saveNetwork({ udp: v }, v ? 'UDP on' : 'UDP off')} />
+              </div>
+              <p class="hint">Blocked ports, by number or range. None by default, like any Linux machine. Port 25 sends email: if anyone you don't trust has an account, blocking it keeps the Pi off spam blocklists.</p>
+              <div class="row">
+                <input class="field" bind:value={blockedPorts} placeholder="None (e.g. 25, 465, 6000-6010)" spellcheck="false" />
+                <button class="btn primary" disabled={blockedPorts.trim() === portsText(config.network?.blockedPorts)} onclick={() => saveNetwork({ blockedPorts }, 'Blocked ports saved')}>Save</button>
               </div>
             </div>
             <div class="panel">

@@ -10,6 +10,7 @@ import { httpRelay, stats } from './http-relay.mjs';
 import { resolveKey, mediaInfo, makeInvite } from './accounts.mjs';
 import { linkReturn } from './link.mjs';
 import { mirror } from './chat.mjs';
+import { onNetPolicy } from './netpolicy.mjs';
 import { serveArt } from './art.mjs';
 import { serveStream, serveDownload, servePic } from './youtube.mjs';
 import { MEDIA_DIR, DATA_DIR, q } from './store.mjs';
@@ -33,14 +34,13 @@ Object.assign(wisp.options, {
   allow_private_ips: false,
   allow_loopback_ips: false,
   allow_direct_ip: true,
-  allow_udp_streams: false,
   parse_real_ip: TRUST_PROXY,
   parse_real_ip_from: ['127.0.0.1', '::1'],
   stream_limit_total: 512,
   dns_result_order: 'ipv4first',
-  // No mail, SSH or other low services; web ports and everything from 1024 up.
-  port_whitelist: [80, 443, [1024, 65535]],
 });
+// UDP and blocked ports follow Site settings › Network.
+onNetPolicy((p) => Object.assign(wisp.options, { allow_udp_streams: p.udp, port_whitelist: null, port_blacklist: p.blockedPorts.length ? p.blockedPorts : null }));
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

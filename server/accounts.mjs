@@ -5,6 +5,7 @@ import { writeFileSync, unlinkSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import os from 'node:os';
 import { q, tx, audit, getConfig, setConfig, diskUsage, MEDIA_DIR } from './store.mjs';
+import { netPolicy, setNetPolicy } from './netpolicy.mjs';
 import { emit, liveUsers } from './live.mjs';
 
 const RELAY_KEY = process.env.RELAY_KEY || '';
@@ -489,7 +490,7 @@ export const routes = {
     return { items: rows };
   },
 
-  'GET /admin/config': () => ({ announcement: getConfig('announcement', null), features: getConfig('features', {}), links: getConfig('links', {}) }),
+  'GET /admin/config': () => ({ announcement: getConfig('announcement', null), features: getConfig('features', {}), links: getConfig('links', {}), network: netPolicy() }),
 
   'POST /admin/config': ({ user, body }) => {
     if ('announcement' in body) {
@@ -505,6 +506,15 @@ export const routes = {
       l.discord = d || null;
       setConfig('links', l);
       audit(user.id, 'links', d || 'cleared');
+    }
+    // UDP and blocked ports for both relays (netpolicy.mjs).
+    if (body.network && typeof body.network === 'object') {
+      try {
+        const p = setNetPolicy(body.network);
+        audit(user.id, 'network', `udp ${p.udp ? 'on' : 'off'}, blocked ${p.blockedPorts.map((x) => (Array.isArray(x) ? x.join('-') : x)).join(' ') || 'none'}`);
+      } catch (e) {
+        fail(400, e.message);
+      }
     }
     if (body.features && typeof body.features === 'object') {
       const f = getConfig('features', {});
