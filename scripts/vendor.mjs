@@ -113,7 +113,7 @@ writeFileSync(
 );
 console.log(`vendor: ${Object.keys(names).length} engine files in public/${DIR}`);
 
-// Virtual machines: Veil Linux's page from an unkernel build (VEIL_VM_BUILD, default ../unkernel/web/.output/public),
+// Virtual machines: VeilOS's page from an unkernel build (VEIL_VM_BUILD, default ../unkernel/web/.output/public),
 // with only the files it loads, into public/vm/. Its disk images stay on the relay (/wisp/vm/). No build: no VMs.
 const vmBuild = process.env.VEIL_VM_BUILD || join(root, '..', 'unkernel', 'web', '.output', 'public');
 const vmOut = join(root, 'public', 'vm');
@@ -141,5 +141,5 @@ if (existsSync(join(vmBuild, 'desktop.html'))) {
     mkdirSync(dirname(join(vmOut, rel)), { recursive: true });
     cpSync(join(vmBuild, rel), join(vmOut, rel));
   }
-  console.log(`vendor: Veil Linux's page, ${want.size} files in public/vm`);
+  console.log(`vendor: VeilOS's page, ${want.size} files in public/vm`);
 }

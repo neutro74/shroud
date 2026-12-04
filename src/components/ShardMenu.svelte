@@ -1,6 +1,7 @@
 <script>
   // The Shards menu: rest the pointer on the bottom edge (or press Alt+`) and a panel rises from it, with the
   // six Shards in a grid and quick actions in the bar beneath. A faint handle marks where it lives.
+  import { untrack } from 'svelte';
   import { fly, fade, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { ui, settings } from '../lib/state.svelte.js';
@@ -27,6 +28,15 @@
   import { Play, Pause, SkipBack, SkipForward } from '@lucide/svelte';
 
   let open = $state(false);
+  // A virtual machine's desktop has its taskbar where the edge and dots are: they step aside (its tray's Veil
+  // button and Alt+` open this instead).
+  const aside = $derived(ui.space === 'vms' && ui.vm === 'desktop');
+  let asked = ui.shardsAsk;
+  $effect(() => {
+    if (ui.shardsAsk === asked) return;
+    asked = ui.shardsAsk;
+    untrack(() => (open = !open));
+  });
   const unreadNotes = $derived(notes.list.filter((n) => !n.read).length);
   let timer;
   const shards = $derived(SHARDS.filter((s) => !s.feature || account.features?.[s.feature] !== false));
@@ -128,8 +138,10 @@
 <svelte:window onkeydown={onKey} />
 <svelte:document onfullscreenchange={() => (full = !!document.fullscreenElement)} />
 
-<div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} onclick={show} onwheel={wheel} role="presentation"></div>
-{#if !open}
+{#if !aside}
+  <div class="edge" onpointerenter={dwell} onpointerleave={() => clearTimeout(timer)} onclick={show} onwheel={wheel} role="presentation"></div>
+{/if}
+{#if !open && !aside}
   <button class="dots" onclick={show} onwheel={wheel} aria-label="Shards" transition:fade={{ duration: 200 }}>
     {#each shards as sh, i (sh.id)}<i class:on={i === here}></i>{/each}
   </button>

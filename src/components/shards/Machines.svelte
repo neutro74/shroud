@@ -1,5 +1,5 @@
 <script>
-  // The Virtual Machines Shard: Veil Linux, a whole Linux computer with its desktop, and Veil Linux Terminal, the
+  // The Virtual Machines Shard: VeilOS, a whole Linux computer with its desktop, and VeilOS Terminal, the
   // same system with only a terminal, each running right here in a frame (vm/, from an unkernel build;
   // scripts/vendor.mjs) and kept running while another Shard shows. Each has its own saved disk, and both mount one
   // shared folder (~/Shared). The frames are cross-origin isolated by Veil's service worker, for several CPUs; they
@@ -8,25 +8,26 @@
   import { fade, fly, scale } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { account } from '../../lib/account.svelte.js';
-  import { settings, toast } from '../../lib/state.svelte.js';
+  import { settings, toast, ui } from '../../lib/state.svelte.js';
   import { asset, relayKey, wispUrl } from '../../lib/engines.js';
   import { ASSETS } from '../../lib/assets.gen.js';
   import { tip } from '../../lib/tooltip.js';
   import Modal from '../ui/Modal.svelte';
   import desktopShot from '../../assets/vm/desktop.webp';
   import terminalShot from '../../assets/vm/terminal.webp';
-  import { Play, Power, RotateCw, Maximize, ChevronLeft, Cpu, MemoryStick, HardDrive, Trash2, FolderOpen } from '@lucide/svelte';
+  import { Play, Power, RotateCw, Monitor, MonitorCog, SquareTerminal, Maximize, Minimize, LayoutGrid, ChevronLeft, Cpu, MemoryStick, HardDrive, Trash2, FolderOpen } from '@lucide/svelte';
 
   // Document-Isolation-Policy (what isolates the frames) is Chrome's, from version 137.
   const isolatable = Number(/Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent)?.[1] ?? 0) >= 137;
   const cores = navigator.hardwareConcurrency || 2;
-  const cpus = isolatable ? Math.min(4, Math.max(1, cores >> 2)) : 1;
+  // Half the host's threads, as unkernel's page: a guest CPU the host deschedules stalls the others.
+  const cpus = isolatable ? Math.min(4, Math.max(1, cores >> 1)) : 1;
   const dm = navigator.deviceMemory;
   const memGB = !dm || dm >= 8 ? 4 : dm >= 4 ? 3 : 1.5;
 
   const MACHINES = [
-    { id: 'desktop', name: 'Veil Linux', mode: '', disk: 'veil-v1', mem: memGB, shot: desktopShot, desc: 'A whole computer: a desktop with Chromium, files, a terminal and thousands of apps to install.' },
-    { id: 'cli', name: 'Veil Linux Terminal', mode: 'cli', disk: 'veil-cli-v1', mem: Math.min(2, memGB), shot: terminalShot, desc: 'Just the command line: fish, git, Python, compilers and anything apt installs. Lighter and quicker to start.' },
+    { id: 'desktop', name: 'VeilOS', mode: '', disk: 'veil-v1', mem: memGB, shot: desktopShot, desc: 'A whole computer: a desktop with Chromium, files, a terminal and thousands of apps to install.' },
+    { id: 'cli', name: 'VeilOS Terminal', mode: 'cli', disk: 'veil-cli-v1', mem: Math.min(2, memGB), shot: terminalShot, desc: 'Just the command line: fish, git, Python, compilers and anything apt installs. Lighter and quicker to start.' },
   ];
   const SHOT_KEY = (id) => `veil:vm-shot:${id}`;
 
@@ -64,7 +65,7 @@
   }
   function open(m) {
     showing = m.id;
-    peek(2600);
+    if (m.mode) peek(2600);
     requestAnimationFrame(() => frames[m.id]?.focus());
   }
   function back() {
@@ -81,10 +82,32 @@
     stop(m);
     requestAnimationFrame(() => start(m));
   }
+  // Full screen, with the keyboard locked to it as an app's would be (Esc, Ctrl+W and the like go to Linux; holding
+  // Esc leaves).
+  let full = $state(null);
   function fullscreen(m) {
-    stages[m.id]?.requestFullscreen?.().then(() => frames[m.id]?.focus()).catch(() => {});
+    if (document.fullscreenElement) return void document.exitFullscreen?.();
+    stages[m.id]
+      ?.requestFullscreen?.()
+      .then(() => (navigator.keyboard?.lock?.().catch(() => {}), frames[m.id]?.focus()))
+      .catch(() => {});
   }
-  // The toolbar over a running machine shows for a moment when it opens, and when the pointer reaches the top edge.
+  function onFull() {
+    full = MACHINES.find((m) => stages[m.id] && document.fullscreenElement === stages[m.id])?.id ?? null;
+    if (!full) navigator.keyboard?.unlock?.();
+    for (const m of MACHINES) frames[m.id]?.contentWindow?.postMessage({ veilVmFull: full === m.id }, location.origin);
+    if (full) frames[full]?.focus();
+  }
+  // Coming back to this Shard, the machine showing has the keyboard again.
+  $effect(() => {
+    if (ui.space === 'vms' && showing) requestAnimationFrame(() => frames[showing]?.focus());
+  });
+  // Which machine shows, for the Shards menu (a desktop's taskbar is where its edge is).
+  $effect(() => {
+    ui.vm = showing && ui.space === 'vms' ? MACHINES.find((m) => m.id === showing)?.mode || 'desktop' : null;
+  });
+  // The terminal's bar (it has no taskbar to hold Veil's button) shows for a moment when it opens, and when the
+  // pointer comes to the top edge.
   function peek(ms = 0) {
     clearTimeout(barTimer);
     bar = true;
@@ -120,7 +143,13 @@
     const m = MACHINES.find((x) => frames[x.id] && e.source === frames[x.id].contentWindow);
     if (!m || !e.data?.veilVm) return;
     const { veilVm: s, detail, image } = e.data;
-    if (s === 'ready') vms[m.id].state = 'on';
+    if (s === 'cmd') {
+      if (detail === 'shards') ui.shardsAsk++;
+      else if (detail === 'machines') (document.fullscreenElement && document.exitFullscreen?.(), back());
+      else if (detail === 'fullscreen') fullscreen(m);
+      else if (detail === 'restart') restart(m);
+      else if (detail === 'off') stop(m);
+    } else if (s === 'ready') vms[m.id].state = 'on';
     else if (s === 'shot' && image) keep(m, image);
     else if (s === 'off') stop(m);
     else if (s === 'error') toast(`${m.name} stopped: ${detail || 'something went wrong'}`, { icon: 'alert', duration: 6000 });
@@ -174,72 +203,79 @@
 </script>
 
 <svelte:window onmessage={onMessage} />
+<svelte:document onfullscreenchange={onFull} />
 
 <div class="vms">
   {#if !showing}
-    <div class="list" in:fade={{ duration: 200 }}>
-      <header in:fly={{ y: 8, duration: 300, easing: cubicOut }}>
-        <div>
-          <h1>Virtual Machines</h1>
-          <p>Linux computers that run inside Veil, signed in as you{running ? ` · ${running} running` : ''}.</p>
-        </div>
-        {#if !isolatable}<span class="hint" use:tip={'Chrome runs them on several CPUs, several times faster'}>One CPU in this browser</span>{/if}
+    <div class="list" in:fade={{ duration: 220 }}>
+      <header class="hello" in:fly={{ x: -12, duration: 500, easing: cubicOut }}>
+        <span class="mark"><MonitorCog size={20} strokeWidth={1.7} /></span>
+        <h1>Virtual Machines</h1>
       </header>
 
       <div class="grid">
         {#each MACHINES as m, i (m.id)}
           {@const st = vms[m.id].state}
-          <article class="card" class:live={st !== 'off'} in:fly={{ y: 12, duration: 360, delay: 40 + i * 70, easing: cubicOut }}>
-            <button class="shot" onclick={() => start(m)} aria-label={st === 'off' ? `Start ${m.name}` : `Open ${m.name}`}>
-              <img src={shots[m.id] || m.shot} alt="" draggable="false" class:dim={st === 'off'} />
-              <span class="state">
-                {#if st === 'on'}<i class="dot"></i>Running{:else if st === 'starting'}<i class="dot pulse"></i>Starting{:else}Off{/if}
-              </span>
-              <span class="play"><Play size={22} fill="currentColor" strokeWidth={0} /></span>
-            </button>
-            <div class="body">
+          {@const Kind = m.mode ? SquareTerminal : Monitor}
+          <article class="cell" class:live={st !== 'off'} in:fly={{ y: 14, duration: 420, delay: 60 + i * 80, easing: cubicOut }}>
+            <div class="glass"></div>
+            <div class="wg">
+              <div class="hd">
+                <span class="ttl"><Kind size="1.05em" strokeWidth={1.9} />{m.mode ? 'Terminal' : 'Desktop'}</span>
+                <span class="state" class:on={st !== 'off'}>
+                  {#if st !== 'off'}<i class="dot" class:pulse={st === 'starting'}></i>{/if}{st === 'on' ? 'Running' : st === 'starting' ? 'Starting' : 'Off'}
+                </span>
+              </div>
+              <button class="shot" onclick={() => start(m)} aria-label={st === 'off' ? `Start ${m.name}` : `Open ${m.name}`}>
+                <img src={shots[m.id] || m.shot} alt="" draggable="false" class:dim={st === 'off'} />
+                <span class="play"><Play size={20} fill="currentColor" strokeWidth={0} /></span>
+              </button>
               <h2>{m.name}</h2>
               <p>{m.desc}</p>
-              <ul class="specs">
-                <li><Cpu size={14} strokeWidth={1.8} />{cpus} {cpus === 1 ? 'CPU' : 'CPUs'}</li>
-                <li><MemoryStick size={14} strokeWidth={1.8} />{m.mem} GB</li>
-                <li><HardDrive size={14} strokeWidth={1.8} />{used[m.id] === undefined ? '…' : size(used[m.id])}</li>
-              </ul>
-              <div class="acts">
-                <button class="go" onclick={() => start(m)}>{#if st === 'off'}<Play size={15} fill="currentColor" strokeWidth={0} /> Start{:else}Open{/if}</button>
+              <div class="foot">
+                <button class="go" onclick={() => start(m)}>{#if st === 'off'}<Play size={14} fill="currentColor" strokeWidth={0} /> Start{:else}Open{/if}</button>
                 {#if st !== 'off'}
-                  <button class="ib" use:tip={'Restart'} onclick={() => restart(m)} in:scale={{ duration: 180, start: 0.8 }}><RotateCw size={17} strokeWidth={1.8} /></button>
-                  <button class="ib" use:tip={'Turn off'} onclick={() => stop(m)} in:scale={{ duration: 180, start: 0.8 }}><Power size={17} strokeWidth={1.8} /></button>
+                  <button class="ib" use:tip={'Restart'} onclick={() => restart(m)} in:scale={{ duration: 180, start: 0.8 }}><RotateCw size={16} strokeWidth={1.8} /></button>
+                  <button class="ib bad" use:tip={'Turn off'} onclick={() => stop(m)} in:scale={{ duration: 180, start: 0.8 }}><Power size={16} strokeWidth={1.8} /></button>
                 {/if}
-                <span class="grow"></span>
-                <button class="ib bad" use:tip={'Erase and start over'} onclick={() => (confirmReset = m)}><Trash2 size={16} strokeWidth={1.8} /></button>
+                <span class="specs">{cpus} {cpus === 1 ? 'CPU' : 'CPUs'} · {m.mem} GB · {used[m.id] === undefined ? '…' : size(used[m.id])}</span>
+                <button class="ib bad" use:tip={'Erase and start over'} onclick={() => (confirmReset = m)}><Trash2 size={15} strokeWidth={1.8} /></button>
               </div>
             </div>
           </article>
         {/each}
+
+        <section class="cell wide" in:fly={{ y: 14, duration: 420, delay: 220, easing: cubicOut }}>
+          <div class="glass"></div>
+          <div class="wg">
+            <div class="hd">
+              <span class="ttl"><HardDrive size="1.05em" strokeWidth={1.9} />Storage</span>
+              <span class="sub">{size(total)}{quota ? ` of ${size(quota)}` : ''}</span>
+            </div>
+            <div class="meter" aria-hidden="true">
+              {#each STORE as s, i (s.id)}<i style:width="{quota ? Math.max(s.bytes ? 0.6 : 0, (s.bytes / quota) * 100) : 0}%" style:--o={1 - i * 0.28}></i>{/each}
+            </div>
+            <ul>
+              {#each STORE as s, i (s.id)}
+                {@const Icon = s.icon}
+                <li>
+                  <span class="sw" style:--o={1 - i * 0.28}></span>
+                  <Icon size={15} strokeWidth={1.8} />
+                  <span class="lbl">{s.label}{#if s.path}<code>{s.path}</code>{/if}</span>
+                  <span class="num">{size(s.bytes)}</span>
+                </li>
+              {/each}
+            </ul>
+            <p class="note">Each machine keeps its own system and files. The shared folder is the same in both, even while both run.</p>
+          </div>
+        </section>
       </div>
 
-      <section class="storage" in:fly={{ y: 12, duration: 360, delay: 200, easing: cubicOut }}>
-        <div class="shead">
-          <h3>Storage</h3>
-          <span>{size(total)}{quota ? ` of ${size(quota)} this browser allows` : ''}</span>
-        </div>
-        <div class="meter" aria-hidden="true">
-          {#each STORE as s, i (s.id)}<i style:width="{quota ? Math.max(s.bytes ? 0.6 : 0, (s.bytes / quota) * 100) : 0}%" style:--o={1 - i * 0.28}></i>{/each}
-        </div>
-        <ul>
-          {#each STORE as s, i (s.id)}
-            {@const Icon = s.icon}
-            <li>
-              <span class="sw" style:--o={1 - i * 0.28}></span>
-              <Icon size={16} strokeWidth={1.8} />
-              <span class="lbl">{s.label}{#if s.path}<code>{s.path}</code>{/if}</span>
-              <span class="num">{size(s.bytes)}</span>
-            </li>
-          {/each}
-        </ul>
-        <p class="foot">Each machine keeps its own system and files. The shared folder is the same in both, even while both run.</p>
-      </section>
+      {#if running || !isolatable}
+        <span class="badge" transition:fade={{ duration: 200 }} use:tip={!isolatable ? 'Chrome runs them on several CPUs, several times faster' : ''}>
+          {#if running}<i class="dot"></i>{running} running{:else}One CPU in this browser{/if}
+        </span>
+      {/if}
     </div>
   {/if}
 
@@ -247,14 +283,17 @@
     {#if vms[m.id].src}
       <div class="stage" class:shown={showing === m.id} bind:this={stages[m.id]}>
         <iframe bind:this={frames[m.id]} src={vms[m.id].src} title={m.name} allow="cross-origin-isolated; fullscreen; clipboard-read; clipboard-write; autoplay; microphone; camera; gamepad" onload={() => showing === m.id && frames[m.id]?.focus()}></iframe>
-        <div class="hot" onpointerenter={() => peek()} role="presentation"></div>
-        {#if bar && showing === m.id}
+        {#if m.mode}
+          <div class="hot" onpointerenter={() => peek()} role="presentation"><i></i></div>
+        {/if}
+        {#if m.mode && bar && showing === m.id}
           <div class="pill" transition:fly={{ y: -14, duration: 240, easing: cubicOut }} onpointerenter={() => peek()} onpointerleave={hide} role="toolbar" tabindex="-1">
             <button class="pb" onclick={back}><ChevronLeft size={16} strokeWidth={2} /> Machines</button>
             <span class="sep"></span>
             <span class="nm"><i class="dot" class:pulse={vms[m.id].state === 'starting'}></i>{m.name}</span>
             <span class="sep"></span>
-            <button class="ib sm" use:tip={'Full screen'} onclick={() => fullscreen(m)}><Maximize size={15} strokeWidth={1.8} /></button>
+            <button class="ib sm" use:tip={'Veil menu (Alt+`)'} onclick={() => ui.shardsAsk++}><LayoutGrid size={15} strokeWidth={1.8} /></button>
+            <button class="ib sm" use:tip={full === m.id ? 'Leave full screen' : 'Full screen'} onclick={() => fullscreen(m)}>{#if full === m.id}<Minimize size={15} strokeWidth={1.8} />{:else}<Maximize size={15} strokeWidth={1.8} />{/if}</button>
             <button class="ib sm" use:tip={'Restart'} onclick={() => restart(m)}><RotateCw size={15} strokeWidth={1.8} /></button>
             <button class="ib sm bad" use:tip={'Turn off'} onclick={() => stop(m)}><Power size={15} strokeWidth={1.8} /></button>
           </div>
@@ -287,94 +326,108 @@
     position: absolute;
     inset: 0;
     overflow-y: auto;
-    padding: 72px 48px 110px;
+    padding: 72px 24px 90px;
   }
-  header,
-  .grid,
-  .storage {
-    max-width: 1080px;
-    margin-inline: auto;
-  }
-  header {
+  /* As Home: the Shard's name at the top left, beside a glass tile. */
+  .hello {
+    position: absolute;
+    top: 18px;
+    left: 22px;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 26px;
+    align-items: center;
+    gap: 12px;
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(16px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent),
+      0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent);
   }
   h1 {
-    margin: 0 0 6px;
-    font-size: 30px;
-    font-weight: 680;
-    letter-spacing: -0.025em;
-  }
-  header p {
     margin: 0;
-    color: var(--muted);
-  }
-  .hint {
-    padding: 6px 12px;
-    border-radius: 99px;
-    font-size: 12.5px;
-    color: var(--muted);
-    border: 1px solid var(--line);
+    font-size: 20px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.5);
   }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    gap: 22px;
+    max-width: 870px;
+    margin: 0 auto;
   }
-  .card {
+  /* Home's widgets: frosted glass over the waves, lifting a little under the pointer. */
+  .cell {
+    position: relative;
+    border-radius: 30px;
+    transition: transform 300ms var(--spring);
+  }
+  .cell:not(.wide):hover {
+    transform: translateY(-3px);
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .glass {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--surface) 62%, transparent);
+    backdrop-filter: blur(26px) saturate(1.5);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 10%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--text) 4%, transparent),
+      0 24px 50px -28px rgba(0, 0, 0, 0.85);
+    transition: box-shadow 300ms;
+  }
+  .cell.live .glass {
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--text) 14%, transparent),
+      inset 0 0 0 1px color-mix(in srgb, var(--text) 12%, transparent),
+      0 24px 50px -28px rgba(0, 0, 0, 0.85);
+  }
+  .wg {
+    position: relative;
     display: flex;
     flex-direction: column;
-    border-radius: 22px;
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    transition: border-color 200ms;
+    padding: 18px;
   }
-  .card.live {
-    border-color: color-mix(in srgb, var(--text) 22%, transparent);
+  .hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 0 2px;
   }
-  .shot {
-    position: relative;
-    display: block;
-    aspect-ratio: 16 / 10;
-    margin: 8px 8px 0;
-    border-radius: 15px;
-    overflow: hidden;
-    background: #0c0d12;
-    cursor: pointer;
-  }
-  .shot img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: top center;
-    transition: transform 500ms var(--spring), filter 300ms;
-  }
-  .shot img.dim {
-    filter: saturate(0.6) brightness(0.72);
-  }
-  .shot:hover img {
-    transform: scale(1.025);
-  }
-  .state {
-    position: absolute;
-    top: 10px;
-    left: 10px;
+  .ttl {
     display: flex;
     align-items: center;
     gap: 7px;
-    height: 26px;
-    padding: 0 11px;
-    border-radius: 99px;
     font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .state,
+  .sub {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
     font-weight: 600;
-    color: #e9e9f1;
-    background: rgba(12, 13, 18, 0.66);
-    backdrop-filter: blur(10px);
+    color: var(--faint);
+  }
+  .state.on {
+    color: var(--text);
   }
   .dot {
     width: 7px;
@@ -390,82 +443,88 @@
       opacity: 0.25;
     }
   }
+  .shot {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #0c0d12;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+    cursor: pointer;
+  }
+  .shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    transition:
+      transform 500ms var(--spring),
+      filter 300ms;
+  }
+  .shot img.dim {
+    filter: saturate(0.6) brightness(0.7);
+  }
+  .shot:hover img {
+    transform: scale(1.03);
+  }
   .play {
     position: absolute;
     left: 50%;
     top: 50%;
     display: grid;
     place-items: center;
-    width: 58px;
-    height: 58px;
+    width: 54px;
+    height: 54px;
     padding-left: 3px;
     border-radius: 50%;
     color: #0c0d12;
-    background: rgba(233, 233, 241, 0.92);
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     transform: translate(-50%, -50%) scale(0.85);
     opacity: 0;
-    transition: opacity 200ms, transform 300ms var(--spring);
+    transition:
+      opacity 200ms,
+      transform 300ms var(--spring);
   }
   .shot:hover .play,
   .shot:focus-visible .play {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
   }
-  .body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 18px 22px;
-  }
   h2 {
-    margin: 0;
+    margin: 16px 2px 4px;
     font-size: 18px;
     font-weight: 650;
     letter-spacing: -0.01em;
   }
-  .body p {
-    margin: 0;
+  .wg > p {
+    margin: 0 2px;
     color: var(--muted);
-    line-height: 1.5;
-    font-size: 14px;
+    line-height: 1.45;
+    font-size: 13.5px;
   }
-  .specs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    font-size: 13px;
-    color: var(--muted);
-  }
-  .specs li {
+  .foot {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
+    margin-top: 16px;
   }
-  .acts {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: 6px;
-  }
-  .grow {
-    flex: 1;
-  }
+  /* Home's Play: a white pill. */
   .go {
     display: flex;
     align-items: center;
     gap: 7px;
     height: 38px;
-    padding: 0 20px;
-    border-radius: 12px;
-    background: var(--text);
-    color: var(--bg);
+    padding: 0 18px;
+    margin-right: 4px;
+    border-radius: 99px;
+    background: #fff;
+    color: #0c0d12;
     font-weight: 650;
     font-size: 14px;
+    box-shadow: 0 6px 20px -8px rgba(0, 0, 0, 0.6);
     transition: transform 260ms var(--spring);
   }
   .go:hover {
@@ -479,44 +538,34 @@
     place-items: center;
     width: 36px;
     height: 36px;
-    border-radius: 11px;
+    border-radius: 50%;
     color: var(--muted);
-    transition: background 160ms, color 160ms;
+    transition:
+      background 160ms,
+      color 160ms;
   }
   .ib:hover {
-    background: var(--hover);
+    background: color-mix(in srgb, var(--text) 9%, transparent);
     color: var(--text);
   }
   .ib.bad:hover {
     color: #e5484d;
   }
-  .storage {
-    margin-top: 18px;
-    padding: 20px 22px;
-    border-radius: 22px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-  }
-  .shead {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .shead h3 {
-    margin: 0;
-    font-size: 15px;
-    font-weight: 650;
-  }
-  .shead span {
-    font-size: 13px;
-    color: var(--muted);
+  .specs {
+    flex: 1;
+    text-align: right;
+    font-size: 12.5px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .meter {
     display: flex;
     gap: 2px;
     height: 8px;
-    margin: 14px 0 6px;
+    margin: 2px 2px 8px;
     border-radius: 99px;
     overflow: hidden;
     background: color-mix(in srgb, var(--text) 7%, transparent);
@@ -525,22 +574,22 @@
     background: color-mix(in srgb, var(--text) calc(var(--o) * 85%), transparent);
     transition: width 500ms var(--spring);
   }
-  .storage ul {
+  ul {
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .storage li {
+  li {
     display: flex;
     align-items: center;
     gap: 10px;
     height: 40px;
-    font-size: 14px;
-    border-bottom: 1px solid var(--line);
+    padding: 0 2px;
+    font-size: 13.5px;
     color: var(--muted);
   }
-  .storage li:last-child {
-    border-bottom: 0;
+  li + li {
+    border-top: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
   }
   .sw {
     width: 8px;
@@ -565,10 +614,28 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
-  .foot {
-    margin: 10px 0 0;
+  .note {
+    margin: 8px 2px 0;
     font-size: 12.5px;
     color: var(--faint);
+  }
+  /* As Home's Edit: a quiet pill at the bottom right. */
+  .badge {
+    position: absolute;
+    right: 22px;
+    bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 0 1px var(--line);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
   }
   .stage {
     position: absolute;
@@ -587,13 +654,24 @@
     border: 0;
     display: block;
   }
+  /* The terminal's bar lives at the top edge: a faint handle marks it, and the pointer anywhere along the top
+     brings it. */
   .hot {
     position: absolute;
     top: 0;
-    left: 30%;
-    right: 30%;
-    height: 6px;
+    left: 0;
+    right: 0;
+    height: 10px;
     z-index: 2;
+    display: flex;
+    justify-content: center;
+  }
+  .hot i {
+    width: 44px;
+    height: 4px;
+    margin-top: 3px;
+    border-radius: 99px;
+    background: rgba(233, 233, 241, 0.22);
   }
   .pill {
     position: absolute;
@@ -686,10 +764,5 @@
   .danger {
     background: #e5484d;
     color: white;
-  }
-  @media (max-width: 760px) {
-    .list {
-      padding: 40px 18px 110px;
-    }
   }
 </style>

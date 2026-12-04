@@ -25,7 +25,7 @@
 
 {#each Object.entries(VIEWS) as [id, View] (id)}
   {#if seen[id]}
-    <div class="shard" class:on={active === id} class:bare={id === 'home'} inert={ui.space !== id} data-shard={id}>
+    <div class="shard" class:on={active === id} class:bare={id === 'home' || id === 'vms'} inert={ui.space !== id} data-shard={id}>
       <View />
     </div>
   {/if}

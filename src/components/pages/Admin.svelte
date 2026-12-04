@@ -347,7 +347,7 @@
             </div>
             <div class="panel">
               <h4>Network</h4>
-              <p class="hint">What pages and Veil Linux can reach through the relay. Private and home-network addresses are always refused.</p>
+              <p class="hint">What pages and VeilOS can reach through the relay. Private and home-network addresses are always refused.</p>
               <div class="srow">
                 <div><strong>UDP</strong><span>Games, voice and video calls, and faster sites over QUIC.</span></div>
                 <Switch checked={config.network?.udp !== false} onchange={(v) => saveNetwork({ udp: v }, v ? 'UDP on' : 'UDP off')} />

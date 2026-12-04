@@ -198,7 +198,7 @@ export function httpRelay({ origins }) {
     }
 
     // A name lookup, for clients that open their own connections through the Wisp relay (which has no DNS), such
-    // as Veil Linux's network: public IPv4 addresses only, like everything else the relay reaches.
+    // as VeilOS's network: public IPv4 addresses only, like everything else the relay reaches.
     if (meta.u === 'shroud-dns:lookup') {
       let name = '';
       try {

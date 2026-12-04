@@ -164,6 +164,11 @@ export const ui = $state({
   cloakCovered: false,
   engineStatus: 'idle',
   engineError: '',
+  // The virtual machine showing in its Shard: 'desktop', 'cli' or null. A desktop has its own taskbar along the
+  // bottom, so the Shards menu's edge steps aside for it.
+  vm: null,
+  // Bumped to open or close the Shards menu from elsewhere (a machine's Veil button, or Alt+` inside one).
+  shardsAsk: 0,
 });
 
 $effect.root(() => {
